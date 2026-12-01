@@ -117,7 +117,7 @@ class GenericTest(object):
         test = Test("Test initialisation")
 
         for api_name, api_data in self.apis.items():
-            if self.disable_auto or "spec_path" not in api_data or api_data["version"] is None:
+            if "spec_path" not in api_data or api_data["version"] is None:
                 continue
 
             repo = git.Repo(api_data["spec_path"])
