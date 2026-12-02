@@ -43,9 +43,12 @@ USER_TAG_VALUE = [STRING_MAX_LENGTH_VALUE]
 # Full tag name of 64 bytes including the required user-namespace prefix
 USER_TAG_NAME_MAX_LENGTH = USER_TAG_PREFIX + "nmos-testing-a-sixty-four-byte-long-tag-name"
 assert len(USER_TAG_NAME_MAX_LENGTH.encode("utf-8")) == 64
-USER_TAG_NAMES_FIVE = [f"{USER_TAG_PREFIX}nmos-testing-{i}" for i in range(5)]
-USER_TAG_NAME_TWO_VALUES = USER_TAG_PREFIX + "nmos-testing-two-values"
-USER_TAG_TWO_VALUES = ["nmos-testing-1", "nmos-testing-2"]
+USER_TAG_FIVE_NAMES = [USER_TAG_NAME_MAX_LENGTH[:-1] + str(i) for i in range(5)]
+assert all(len(name.encode("utf-8")) == 64 for name in USER_TAG_FIVE_NAMES)
+USER_TAG_NAME_FIVE_VALUES = USER_TAG_PREFIX + "nmos-testing-five-values"
+# Distinct 64-byte values, each beginning with a different 3-byte fullwidth digit
+USER_TAG_FIVE_VALUES = [chr(ord("０") + i) + STRING_MAX_LENGTH_VALUE[1:] for i in range(5)]
+assert all(len(value.encode("utf-8")) == 64 for value in USER_TAG_FIVE_VALUES)
 USER_TAG_NAME_INVALID = USER_TAG_PREFIX + "nmos-testing-invalid"
 # Tag values must be strings
 INVALID_TAG_VALUE = [42]
@@ -217,8 +220,8 @@ class IS1301Test(GenericTest):
         PATCH the Annotation API, then check the PATCH response and both subsequent GETs.
         check_values is the resulting annotation values. Nulls in patch_body request a reset, so the
         response is compared to check_values rather than to the request body.
-        requirement: 'MUST' fails on HTTP error. Otherwise a valid 500 rejection warns for 'SHOULD'
-        or reports the feature as not implemented for 'MAY', and any other error fails.
+        requirement: 'MUST' fails on HTTP error. For 'SHOULD', a valid 500 rejection warns and any other
+        error fails.
         Raises NMOSTestException. Returns the Annotation API and Node API GET bodies after the PATCH.
         """
         prev = self.get_json(test, annotation_url, ANNOTATION_API_KEY)
@@ -241,12 +244,7 @@ class IS1301Test(GenericTest):
                 raise NMOSTestException(test.FAIL(
                     f"PATCH {annotation_url} returned HTTP 500 but the error body failed checks: {message}",
                     link=link))
-            if requirement == "SHOULD":
-                raise NMOSTestException(test.WARNING(detail, link=link))
-            if requirement == "MAY":
-                raise NMOSTestException(test.OPTIONAL(detail, link=link))
-            # Unreachable for the 'MUST', 'SHOULD' and 'MAY' requirements
-            raise NMOSTestException(test.FAIL(detail, link=link))
+            raise NMOSTestException(test.WARNING(detail, link=link))
 
         schema = self.get_schema(ANNOTATION_API_KEY, "PATCH", self.patch_schema_path(resource_type), 200)
         if not schema:
@@ -521,166 +519,142 @@ class IS1301Test(GenericTest):
         return self.do_label_or_description_sequence(test, "self", "description", "SHOULD")
 
     def test_04(self, test):
-        """Node self tags: write 1 user-namespace tag of 64-byte name and value (MUST)"""
-        return self.do_tags_sequence(test, "self", [USER_TAG_NAME_MAX_LENGTH], "MUST")
+        """Node self tags: write 5 user-namespace tags of 64-byte name and value (MUST)"""
+        return self.do_tags_sequence(test, "self", USER_TAG_FIVE_NAMES, "MUST")
 
     def test_05(self, test):
-        """Node self tags: write 5 user-namespace tags (SHOULD)"""
-        return self.do_tags_sequence(test, "self", USER_TAG_NAMES_FIVE, "SHOULD")
+        """Node self tags: write 1 user-namespace tag with 5 values of 64 bytes (SHOULD)"""
+        return self.do_tags_sequence(test, "self", [USER_TAG_NAME_FIVE_VALUES], "SHOULD", USER_TAG_FIVE_VALUES)
 
     def test_06(self, test):
-        """Node self tags: write 1 user-namespace tag with 2 values (MAY)"""
-        return self.do_tags_sequence(test, "self", [USER_TAG_NAME_TWO_VALUES], "MAY", USER_TAG_TWO_VALUES)
-
-    def test_07(self, test):
         """Node self tags: named tag reset, write, reset again (MUST)"""
         return self.do_named_tag_reset_sequence(test, "self")
 
-    def test_08(self, test):
+    def test_07(self, test):
         """Node self tags: reset all, write one user tag, reset again (MUST)"""
         return self.do_all_tags_reset_sequence(test, "self")
 
-    def test_09(self, test):
+    def test_08(self, test):
         """Device label: reset, write 64 bytes, reset again (MUST)"""
         return self.do_label_or_description_sequence(test, "devices", "label", "MUST")
 
-    def test_10(self, test):
+    def test_09(self, test):
         """Device description: reset, write 64 bytes, reset again (SHOULD)"""
         return self.do_label_or_description_sequence(test, "devices", "description", "SHOULD")
 
+    def test_10(self, test):
+        """Device tags: write 5 user-namespace tags of 64-byte name and value (MUST)"""
+        return self.do_tags_sequence(test, "devices", USER_TAG_FIVE_NAMES, "MUST")
+
     def test_11(self, test):
-        """Device tags: write 1 user-namespace tag of 64-byte name and value (MUST)"""
-        return self.do_tags_sequence(test, "devices", [USER_TAG_NAME_MAX_LENGTH], "MUST")
+        """Device tags: write 1 user-namespace tag with 5 values of 64 bytes (SHOULD)"""
+        return self.do_tags_sequence(test, "devices", [USER_TAG_NAME_FIVE_VALUES], "SHOULD", USER_TAG_FIVE_VALUES)
 
     def test_12(self, test):
-        """Device tags: write 5 user-namespace tags (SHOULD)"""
-        return self.do_tags_sequence(test, "devices", USER_TAG_NAMES_FIVE, "SHOULD")
-
-    def test_13(self, test):
-        """Device tags: write 1 user-namespace tag with 2 values (MAY)"""
-        return self.do_tags_sequence(test, "devices", [USER_TAG_NAME_TWO_VALUES], "MAY", USER_TAG_TWO_VALUES)
-
-    def test_14(self, test):
         """Device tags: named tag reset, write, reset again (MUST)"""
         return self.do_named_tag_reset_sequence(test, "devices")
 
-    def test_15(self, test):
+    def test_13(self, test):
         """Device tags: reset all, write one user tag, reset again (MUST)"""
         return self.do_all_tags_reset_sequence(test, "devices")
 
-    def test_16(self, test):
+    def test_14(self, test):
         """Source label: reset, write 64 bytes, reset again (MUST)"""
         return self.do_label_or_description_sequence(test, "sources", "label", "MUST")
 
-    def test_17(self, test):
+    def test_15(self, test):
         """Source description: reset, write 64 bytes, reset again (SHOULD)"""
         return self.do_label_or_description_sequence(test, "sources", "description", "SHOULD")
 
+    def test_16(self, test):
+        """Source tags: write 5 user-namespace tags of 64-byte name and value (MUST)"""
+        return self.do_tags_sequence(test, "sources", USER_TAG_FIVE_NAMES, "MUST")
+
+    def test_17(self, test):
+        """Source tags: write 1 user-namespace tag with 5 values of 64 bytes (SHOULD)"""
+        return self.do_tags_sequence(test, "sources", [USER_TAG_NAME_FIVE_VALUES], "SHOULD", USER_TAG_FIVE_VALUES)
+
     def test_18(self, test):
-        """Source tags: write 1 user-namespace tag of 64-byte name and value (MUST)"""
-        return self.do_tags_sequence(test, "sources", [USER_TAG_NAME_MAX_LENGTH], "MUST")
-
-    def test_19(self, test):
-        """Source tags: write 5 user-namespace tags (SHOULD)"""
-        return self.do_tags_sequence(test, "sources", USER_TAG_NAMES_FIVE, "SHOULD")
-
-    def test_20(self, test):
-        """Source tags: write 1 user-namespace tag with 2 values (MAY)"""
-        return self.do_tags_sequence(test, "sources", [USER_TAG_NAME_TWO_VALUES], "MAY", USER_TAG_TWO_VALUES)
-
-    def test_21(self, test):
         """Source tags: named tag reset, write, reset again (MUST)"""
         return self.do_named_tag_reset_sequence(test, "sources")
 
-    def test_22(self, test):
+    def test_19(self, test):
         """Source tags: reset all, write one user tag, reset again (MUST)"""
         return self.do_all_tags_reset_sequence(test, "sources")
 
-    def test_23(self, test):
+    def test_20(self, test):
         """Flow label: reset, write 64 bytes, reset again (MUST)"""
         return self.do_label_or_description_sequence(test, "flows", "label", "MUST")
 
-    def test_24(self, test):
+    def test_21(self, test):
         """Flow description: reset, write 64 bytes, reset again (SHOULD)"""
         return self.do_label_or_description_sequence(test, "flows", "description", "SHOULD")
 
-    def test_25(self, test):
-        """Flow tags: write 1 user-namespace tag of 64-byte name and value (MUST)"""
-        return self.do_tags_sequence(test, "flows", [USER_TAG_NAME_MAX_LENGTH], "MUST")
+    def test_22(self, test):
+        """Flow tags: write 5 user-namespace tags of 64-byte name and value (MUST)"""
+        return self.do_tags_sequence(test, "flows", USER_TAG_FIVE_NAMES, "MUST")
 
-    def test_26(self, test):
-        """Flow tags: write 5 user-namespace tags (SHOULD)"""
-        return self.do_tags_sequence(test, "flows", USER_TAG_NAMES_FIVE, "SHOULD")
+    def test_23(self, test):
+        """Flow tags: write 1 user-namespace tag with 5 values of 64 bytes (SHOULD)"""
+        return self.do_tags_sequence(test, "flows", [USER_TAG_NAME_FIVE_VALUES], "SHOULD", USER_TAG_FIVE_VALUES)
 
-    def test_27(self, test):
-        """Flow tags: write 1 user-namespace tag with 2 values (MAY)"""
-        return self.do_tags_sequence(test, "flows", [USER_TAG_NAME_TWO_VALUES], "MAY", USER_TAG_TWO_VALUES)
-
-    def test_28(self, test):
+    def test_24(self, test):
         """Flow tags: named tag reset, write, reset again (MUST)"""
         return self.do_named_tag_reset_sequence(test, "flows")
 
-    def test_29(self, test):
+    def test_25(self, test):
         """Flow tags: reset all, write one user tag, reset again (MUST)"""
         return self.do_all_tags_reset_sequence(test, "flows")
 
-    def test_30(self, test):
+    def test_26(self, test):
         """Sender label: reset, write 64 bytes, reset again (MUST)"""
         return self.do_label_or_description_sequence(test, "senders", "label", "MUST")
 
-    def test_31(self, test):
+    def test_27(self, test):
         """Sender description: reset, write 64 bytes, reset again (SHOULD)"""
         return self.do_label_or_description_sequence(test, "senders", "description", "SHOULD")
 
-    def test_32(self, test):
-        """Sender tags: write 1 user-namespace tag of 64-byte name and value (MUST)"""
-        return self.do_tags_sequence(test, "senders", [USER_TAG_NAME_MAX_LENGTH], "MUST")
+    def test_28(self, test):
+        """Sender tags: write 5 user-namespace tags of 64-byte name and value (MUST)"""
+        return self.do_tags_sequence(test, "senders", USER_TAG_FIVE_NAMES, "MUST")
 
-    def test_33(self, test):
-        """Sender tags: write 5 user-namespace tags (SHOULD)"""
-        return self.do_tags_sequence(test, "senders", USER_TAG_NAMES_FIVE, "SHOULD")
+    def test_29(self, test):
+        """Sender tags: write 1 user-namespace tag with 5 values of 64 bytes (SHOULD)"""
+        return self.do_tags_sequence(test, "senders", [USER_TAG_NAME_FIVE_VALUES], "SHOULD", USER_TAG_FIVE_VALUES)
 
-    def test_34(self, test):
-        """Sender tags: write 1 user-namespace tag with 2 values (MAY)"""
-        return self.do_tags_sequence(test, "senders", [USER_TAG_NAME_TWO_VALUES], "MAY", USER_TAG_TWO_VALUES)
-
-    def test_35(self, test):
+    def test_30(self, test):
         """Sender tags: named tag reset, write, reset again (MUST)"""
         return self.do_named_tag_reset_sequence(test, "senders")
 
-    def test_36(self, test):
+    def test_31(self, test):
         """Sender tags: reset all, write one user tag, reset again (MUST)"""
         return self.do_all_tags_reset_sequence(test, "senders")
 
-    def test_37(self, test):
+    def test_32(self, test):
         """Receiver label: reset, write 64 bytes, reset again (MUST)"""
         return self.do_label_or_description_sequence(test, "receivers", "label", "MUST")
 
-    def test_38(self, test):
+    def test_33(self, test):
         """Receiver description: reset, write 64 bytes, reset again (SHOULD)"""
         return self.do_label_or_description_sequence(test, "receivers", "description", "SHOULD")
 
-    def test_39(self, test):
-        """Receiver tags: write 1 user-namespace tag of 64-byte name and value (MUST)"""
-        return self.do_tags_sequence(test, "receivers", [USER_TAG_NAME_MAX_LENGTH], "MUST")
+    def test_34(self, test):
+        """Receiver tags: write 5 user-namespace tags of 64-byte name and value (MUST)"""
+        return self.do_tags_sequence(test, "receivers", USER_TAG_FIVE_NAMES, "MUST")
 
-    def test_40(self, test):
-        """Receiver tags: write 5 user-namespace tags (SHOULD)"""
-        return self.do_tags_sequence(test, "receivers", USER_TAG_NAMES_FIVE, "SHOULD")
+    def test_35(self, test):
+        """Receiver tags: write 1 user-namespace tag with 5 values of 64 bytes (SHOULD)"""
+        return self.do_tags_sequence(test, "receivers", [USER_TAG_NAME_FIVE_VALUES], "SHOULD", USER_TAG_FIVE_VALUES)
 
-    def test_41(self, test):
-        """Receiver tags: write 1 user-namespace tag with 2 values (MAY)"""
-        return self.do_tags_sequence(test, "receivers", [USER_TAG_NAME_TWO_VALUES], "MAY", USER_TAG_TWO_VALUES)
-
-    def test_42(self, test):
+    def test_36(self, test):
         """Receiver tags: named tag reset, write, reset again (MUST)"""
         return self.do_named_tag_reset_sequence(test, "receivers")
 
-    def test_43(self, test):
+    def test_37(self, test):
         """Receiver tags: reset all, write one user tag, reset again (MUST)"""
         return self.do_all_tags_reset_sequence(test, "receivers")
 
-    def test_44(self, test):
+    def test_38(self, test):
         """Read-only tags are not updated by PATCH (group hint / asset tags)"""
         checked = 0
         result = None
@@ -748,7 +722,7 @@ class IS1301Test(GenericTest):
                 "No BCP-002-01 group hint or BCP-002-02 asset tags found on sampled resources")
         return test.PASS()
 
-    def test_45(self, test):
+    def test_39(self, test):
         """Invalid tag values are rejected by PATCH"""
         checked = 0
         result = None
@@ -812,7 +786,7 @@ class IS1301Test(GenericTest):
             return test.UNCLEAR("No resources found to PATCH")
         return test.PASS()
 
-    def test_46(self, test):
+    def test_40(self, test):
         """Annotation updates persist for the lifetime of the resource ID"""
         return test.MANUAL(
             "Restart the Node and confirm that label, description, and writable tags from a "
