@@ -15,8 +15,8 @@
 # IS-13-02 exercises a Controller against a mock Node that advertises and serves the
 # Annotation API. The cases follow IS-13 v1.0-dev: discovery from the Node services
 # array, setting and resetting a Sender label, writing a urn:x-nmos:tag:user: tag,
-# setting a Receiver description and resetting one of its tags, and seeing a label
-# change through the Query API.
+# setting a Receiver description, resetting one of its tags and its description, and seeing
+# a label change through the Query API.
 
 import inspect
 import textwrap
@@ -38,6 +38,7 @@ OBSERVE_LABEL = "nmos-testing live update"
 USER_TAG_NAME = "urn:x-nmos:tag:user:favourite-colour"
 USER_TAG_VALUE = ["teal"]
 NEW_DESCRIPTION = "nmos-testing description"
+RESET_DESCRIPTION = "nmos-testing reset this description"
 RECEIVER_TAG_VALUE = ["olive"]
 OVERRIDE_TAG_VALUE = ["chocolate"]
 OTHER_TAG_NAME = "urn:x-nmos:tag:user:favourite-number"
@@ -612,6 +613,63 @@ class IS1302Test(ControllerTest):
                 test, question, [RECEIVER_TAG_VALUE[0], OVERRIDE_TAG_VALUE[0], NO_VALUE_ANSWER],
                 RECEIVER_TAG_VALUE[0], metadata)
             return test.PASS('Receiver tag reset')
+        except TestingFacadeException as exception:
+            return test.UNCLEAR(exception.args[0])
+        finally:
+            self.node.restore_annotation(receiver['id'])
+
+    def test_08(self, test):
+        """
+        Reset a Receiver description via the Annotation API
+        """
+        receiver = self.annotated_receiver
+        try:
+            self.node.patch_annotation(receiver['id'], {'description': RESET_DESCRIPTION})
+            self.node.clear_annotation_requests()
+            before = self._registry_resource(test, 'receiver', receiver['id'])
+
+            question = textwrap.dedent("""\
+                The NCuT should be able to reset a Receiver's description. The PATCH sends null for the \
+                description, and the Node restores the description it had at registration.
+
+                Refresh the NCuT. This Receiver's description is currently "{}".
+
+                {}
+
+                Reset that description.
+
+                Click the 'Next' button once the description has been reset.
+                """).format(
+                    RESET_DESCRIPTION,
+                    self._format_device_metadata(receiver['label'], RESET_DESCRIPTION, receiver['id']))
+
+            metadata = {'receiver': {
+                'id': receiver['id'],
+                'label': receiver['label'],
+                'description': receiver['description'],
+            }}
+            self.testing_facade_utils.invoke_testing_facade(
+                question, [], test_type="action", metadata=metadata)
+
+            patch = self._require_patch(test, 'receiver', receiver['id'])
+            if 'description' not in patch['data'] or patch['data'].get('description') is not None:
+                return test.FAIL('Reset must PATCH description set to null')
+
+            after = self._registry_resource(test, 'receiver', receiver['id'])
+            if after.get('description') != receiver['description']:
+                return test.FAIL('Registry description was {!r} after reset'.format(after.get('description')))
+            self._require_unchanged(test, before, after, ('label', 'tags'))
+
+            question = textwrap.dedent("""\
+                The NCuT should show the description held by the Node, which can differ from the value \
+                that was requested.
+
+                What description does the NCuT now show for this Receiver?
+                """)
+            self._require_displayed_value(
+                test, question, [receiver['description'], RESET_DESCRIPTION, NO_VALUE_ANSWER],
+                receiver['description'], metadata)
+            return test.PASS('Receiver description reset')
         except TestingFacadeException as exception:
             return test.UNCLEAR(exception.args[0])
         finally:
