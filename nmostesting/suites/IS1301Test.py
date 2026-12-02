@@ -687,6 +687,11 @@ class IS1301Test(GenericTest):
                         raise NMOSTestException(test.FAIL(f"PATCH {annotation_url} failed: {response}"))
                     # Rejecting an update of a read-only tag is optional. When the API does reject it,
                     # the response is 500 and the tag is left unchanged.
+                    if response.status_code >= 400 and response.status_code != 500:
+                        raise NMOSTestException(test.FAIL(
+                            f"PATCH of read-only tag {name!r} on {resource_type} returned HTTP "
+                            f"{response.status_code}. A rejected update must return 500.",
+                            link=self.read_only_link()))
                     if response.status_code != 500:
                         after = self.get_json(test, annotation_url, ANNOTATION_API_KEY)
                         time.sleep(CONFIG.API_PROCESSING_TIMEOUT)
