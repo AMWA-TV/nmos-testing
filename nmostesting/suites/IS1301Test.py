@@ -454,7 +454,7 @@ class IS1301Test(GenericTest):
         expected_type = f"{ANNOTATION_SERVICE_TYPE_PREFIX}/{self.apis[ANNOTATION_API_KEY]['version']}"
         matches = [s for s in services if isinstance(s, dict) and s.get("type") == expected_type]
         if not matches:
-            raise NMOSTestException(test.WARNING(
+            raise NMOSTestException(test.FAIL(
                 f"Node self services array does not advertise {expected_type}",
                 link=self.discovery_link()))
 
