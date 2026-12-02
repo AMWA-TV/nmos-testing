@@ -314,8 +314,7 @@ class IS1301Test(GenericTest):
                     test, resource_type, annotation_url, node_url,
                     {annotation_property: None},
                     {},
-                    self.reset_link(),
-                    requirement)
+                    self.reset_link())
                 if after_reset.get(annotation_property) is None:
                     raise NMOSTestException(test.FAIL(
                         f"After reset, {annotation_property} must be a string, not null",
@@ -332,8 +331,7 @@ class IS1301Test(GenericTest):
                     test, resource_type, annotation_url, node_url,
                     {annotation_property: None},
                     {annotation_property: after_reset.get(annotation_property)},
-                    self.reset_link(),
-                    requirement)
+                    self.reset_link())
             except NMOSTestException as e:
                 if e.args[0].state == TestStates.FAIL:
                     raise
