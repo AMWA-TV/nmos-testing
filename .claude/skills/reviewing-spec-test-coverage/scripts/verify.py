@@ -28,9 +28,10 @@ gh-pages branch of --spec-repo, which must have origin/gh-pages.
 
 Prints the first and last line of each distinct code range for review, and
 reports problems: broken code links, test IDs, spec anchors and quotes,
-undefined or unused reference links, keywords in the list of statements without
-a keyword, Summary counts that differ from the rows, and any angle-bracketed
-placeholder left outside code. Exits with status 1 if any check fails.
+undefined or unused reference links, keywords in the list of statements
+without a keyword, Summary table and per-section <summary> counts that differ
+from the rows, and any angle-bracketed placeholder left outside code. Exits
+with status 1 if any check fails.
 """
 
 import argparse
@@ -47,6 +48,7 @@ LEVELS = [
     ('OPTIONAL', r'\b(MAY|OPTIONAL)\b'),
 ]
 SUMMARY_ROWS = ['REQUIRED', 'RECOMMENDED', 'OPTIONAL', 'No keyword', 'Total']
+DISCLOSURE_TAGS = {'<details>', '</details>', '<summary>', '</summary>'}
 CELL_SPLIT = re.compile(r'(?<!\\)\|')
 TEST_RANGE = re.compile(r'test_(\d+)\s*[–-]\s*test_(\d+)')
 
@@ -192,7 +194,22 @@ def check_placeholders(doc):
         if in_fence:
             continue
         for placeholder in re.findall(r'<[^<>\s`][^<>`]*>', re.sub(r'`[^`]*`', '', line)):
-            problem(f'line {number}: unfilled placeholder or HTML tag {placeholder}')
+            if placeholder not in DISCLOSURE_TAGS:
+                problem(f'line {number}: unfilled placeholder or HTML tag {placeholder}')
+
+
+def page_summary(count):
+    def number(n, noun):
+        return f'{n} {noun}' if n == 1 else f'{n} {noun}s'
+    parts = []
+    if count['covered']:
+        partially = f' ({count["partially"]} partially)' if count['partially'] else ''
+        parts.append(f'{count["covered"]} covered{partially}')
+    if count['reason']:
+        parts.append(f'{count["reason"]} not tested with a reason')
+    if count['not']:
+        parts.append(f'{count["not"]} not tested')
+    return f'{number(count["statements"], "statement")}: {", ".join(parts)}'
 
 
 def summary_numbers(text):
@@ -204,10 +221,11 @@ def summary_numbers(text):
     return int(m.group(1)), int(m.group(2) or 0)
 
 
-def check_counts(doc, rows, no_keyword):
+def check_counts(doc, rows, no_keyword, sections, summaries):
     print('== Counts')
     counted = Counter()
-    for row in rows:
+    pages = {}
+    for row, section in zip(rows, sections):
         quote_match = re.search(r'"(.*)"', row[0])
         quote = quote_match.group(1) if quote_match else ''
         suite, assertion, note = row[1], row[3], row[4]
@@ -226,12 +244,24 @@ def check_counts(doc, rows, no_keyword):
         found = [name for name, pattern in LEVELS if re.search(pattern, quote)]
         if not found:
             problem(f'row quotes no keyword: {quote[:60]!r}')
+        keys = ['statements', kind]
+        if kind == 'covered' and note.startswith('Partially covered.'):
+            keys.append('partially')
+        page = pages.setdefault(section, Counter())
         for level in found:
-            counted[(level, 'statements')] += 1
-            counted[(level, kind)] += 1
-            if kind == 'covered' and note.startswith('Partially covered.'):
-                counted[(level, 'partially')] += 1
+            for key in keys:
+                counted[(level, key)] += 1
+                page[key] += 1
+    for section, n in no_keyword.items():
+        pages[section] = Counter(statements=n, covered=n)
+    no_keyword = sum(no_keyword.values())
     counted[('No keyword', 'statements')] = counted[('No keyword', 'covered')] = no_keyword
+    for section, count in pages.items():
+        expected = page_summary(count)
+        if section not in summaries:
+            problem(f'{section!r} has no <summary> line; expected "{expected}"')
+        elif summaries[section] != expected:
+            problem(f'{section!r} <summary> says "{summaries[section]}", rows give "{expected}"')
     for key in ['statements', 'covered', 'partially', 'reason', 'not']:
         counted[('Total', key)] = sum(counted[(level, key)] for level in SUMMARY_ROWS[:-1])
 
@@ -269,15 +299,21 @@ def main():
     doc = open(args.coverage, encoding='utf-8').read()
     spec = Spec(args.spec_repo, args.spec_sha, args.spec_url)
 
-    rows, quotes, notes = [], [], []
-    no_keyword = 0
+    rows, sections, quotes, notes = [], [], [], []
+    no_keyword, summaries = Counter(), {}
+    section = None
     for line in doc.split('\n'):
-        if line.startswith('| ['):
+        if line.startswith('## '):
+            section = line[3:].strip()
+        elif line.startswith('<summary>'):
+            summaries[section] = re.sub(r'</?summary>', '', line).strip()
+        elif line.startswith('| ['):
             row = cells(line)
             if len(row) != 5:
                 problem(f'row does not have 5 cells: {line[:60]!r}')
                 continue
             rows.append(row)
+            sections.append(section)
             link = spec.link.search(row[0])
             quote = re.search(r'"(.*)"', row[0])
             if link and quote:
@@ -289,7 +325,7 @@ def main():
             quote = re.search(r'"(.*)"', line)
             if link and quote:
                 quotes.append((unquote(link.group(1)), quote.group(1)))
-                no_keyword += 1
+                no_keyword[section] += 1
                 if any(re.search(pattern, quote.group(1)) for _, pattern in LEVELS):
                     problem(f'statement listed as without a keyword quotes one: {quote.group(1)[:60]!r}')
         else:
@@ -302,7 +338,7 @@ def main():
     check_anchors(doc, spec)
     check_references(doc)
     check_quotes(quotes, spec)
-    check_counts(doc, rows, no_keyword)
+    check_counts(doc, rows, no_keyword, sections, summaries)
     check_placeholders(doc)
     print(f'== {problems} problems')
     sys.exit(1 if problems else 0)

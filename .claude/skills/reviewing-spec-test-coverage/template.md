@@ -29,10 +29,15 @@ A row counts once for each level it quotes. A statement counts as not tested wit
 
 ## [<Page title>](<page link>)
 
+<details>
+<summary><n> statements: <n> covered (<n> partially), <n> not tested with a reason, <n> not tested</summary>
+
 | Spec requirement | Suite | Test | Assertion | Notes |
 |---|---|---|---|---|
 | [<Section>](<page link>#<anchor>): "<quoted sentence>" | <SUITE-ID> | test_<nn>, test_<nn>–test_<nn> | [L<a>-<b>](<code permalink>#L<a>-L<b>) | |
 | [<Section>](<page link>#<anchor>): "<quoted sentence>" | — | — | — | [PR comment][<ref>]: "<quoted reason>" |
+
+</details>
 
 ## [<Page title with no statements>](<page link>)
 
@@ -40,13 +45,20 @@ This page has no conformance keyword statements.
 
 ## Tested Statements Without a Keyword
 
+<details>
+<summary><n> statements: <n> covered</summary>
+
 - [<Page: Section>](<page link>#<anchor>): "<quoted sentence>"
   <SUITE-ID> checks this in test_<nn> at [L<a>-<b>](<code permalink>#L<a>-L<b>).
+
+</details>
 
 [<ref>]: https://github.com/<owner>/<repo>/pull/<n>#issuecomment-<id>
 ```
 
 ## Cell Conventions
+
+- **Disclosure**: each section with rows puts them in `<details>`, so that the file reads as a list of pages and their counts until a reader opens one. The `<summary>` line counts that section's rows in the same way as the Summary table, and leaves out any part that is zero, including "(0 partially)". `verify.py` prints the expected line for each section. Keep the blank lines after `<summary>` and before `</details>`, which GitHub needs to render the table.
 
 - **Spec requirement**: the section link, a colon, and the quoted statement in straight double quotes. `verify.py` reads these.
 - **Suite**: the suite ID, or "—" when untested. Use the IDs given to `verify.py --suite`.

@@ -88,15 +88,15 @@ For a specs.amwa.tv URL, find the commit the site was built from: `git log -1 --
 - Before reading comment bodies, list each comment's ID, author and first line. Skip any comment that is a coverage table, for example one headed "… Conformance Coverage" or containing a table with a Spec requirement column, and any review that goes through the keywords in prose. Read those only for reasons, and do not take their mapping of statements to tests or their counts.
 - Use a reason only if it still holds at the pinned commits. A comment can name a gap that a later commit has closed. Quote only the parts that hold.
 
-**5. Write the coverage file** from template.md, with one table per spec page in page order. For a page with no statements, keep the heading and say so in one sentence.
+**5. Write the coverage file** from template.md, with one table per spec page in page order, each in `<details>` under the page heading. For a page with no statements, keep the heading and say so in one sentence.
 - **Untested:** write "—" in the Suite, Test and Assertion cells. Start the note "No reason given." when there is no reason, and keep any note that is not a reason after it.
 - **Manual:** for a test whose result is **Manual**, fill in the suite, the test ID and its line.
 - **Partially covered:** start the note "Partially covered." and give the reason. Without a reason, say what is checked and what is not, naming any nested-list items that are not checked.
 - **Exception to the result convention:** mark it in the Assertion cell, for example "(**Fail**)" on a SHOULD or "(**Warning**)" on a MUST. Do not mark rows that follow the convention.
 
-**6. Count and summarize.** Fill in the Summary table, counting each statement at each level it quotes in one column: Covered, with partial coverage in brackets ("35 (6 partially)"); Not tested, with a reason, which includes tests whose result is **Manual**; or Not tested, for rows that start "No reason given." Write "—" for a zero count. Statements without a keyword have their own row and count as covered.
+**6. Count and summarize.** Fill in each section's `<summary>` line and the Summary table, counting each statement at each level it quotes in one column: Covered, with partial coverage in brackets ("35 (6 partially)"); Not tested, with a reason, which includes tests whose result is **Manual**; or Not tested, for rows that start "No reason given." Write "—" for a zero count. Statements without a keyword have their own row and count as covered.
 
-**7. Verify.** Run `python3 scripts/verify.py --help` for its arguments, then run it on the file. It checks the code links, test IDs, spec anchors, reference links, quotes and counts, and looks for unfilled placeholders. It prints the first and last line of each distinct code range. Read those lines to confirm each range is the intended one, because a script cannot judge intent. Fix each problem it reports and run it again.
+**7. Verify.** Run `python3 scripts/verify.py --help` for its arguments, then run it on the file. It checks the code links, test IDs, spec anchors, reference links, quotes, and the counts in the Summary table and each `<summary>` line, and looks for unfilled placeholders. It prints the first and last line of each distinct code range. Read those lines to confirm each range is the intended one, because a script cannot judge intent. Fix each problem it reports and run it again.
 
 **8. Report findings** to the user separately from the file:
 - Mismatches between the spec and the suite, for example a statement the spec now makes a MUST that the suite still tests as a SHOULD.
