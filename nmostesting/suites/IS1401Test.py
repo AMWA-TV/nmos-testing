@@ -546,7 +546,7 @@ class IS1401Test(MS0501Test):
         """Check that all expected properties are returned by the HTTP GET of the backup dataset"""
         if isinstance(nc_object, NcBlock):
             for child in nc_object.child_objects:
-                self._check_bulk_properties(test, child)
+                self._check_bulk_properties(test, child, include_descriptors)
 
         role_path = ".".join(nc_object.role_path)
 
