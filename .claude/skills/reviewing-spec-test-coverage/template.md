@@ -6,7 +6,7 @@ Replace the angle-bracketed parts. Keep one table per spec page, in the spec's p
 # <SPEC-ID> Conformance Coverage
 
 <Spec given as a specs.amwa.tv URL:>
-This maps each conformance keyword sentence in [<SPEC-ID> <version>](<spec link>) (built from <owner>/<repo> `<short spec sha>` on <date>) to the <list of suite IDs> test cases that report a result for it, with permalinks to `<short test sha>`.
+This maps each conformance keyword sentence in [<SPEC-ID> <version>](<spec link>) (built from <owner>/<repo> `<short spec sha>`, committed on <date>) to the <list of suite IDs> test cases that report a result for it, with permalinks to `<short test sha>`.
 
 <Spec given as a GitHub commit:>
 This maps each conformance keyword sentence in [<SPEC-ID> at `<short spec sha>`](<spec link>) (<branch or pull request, if any>) to the <list of suite IDs> test cases that report a result for it, with permalinks to `<short test sha>`.

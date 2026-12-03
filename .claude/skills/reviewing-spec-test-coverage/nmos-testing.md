@@ -15,7 +15,9 @@
 | `test.DISABLED` | **Test Disabled** |
 | `test.UNCLEAR` | **Could Not Test** |
 
-Tests raise `NMOSTestException(test.X(...))` from helpers, or return `test.X(...)`. Cite the raise or return line.
+Tests raise `NMOSTestException(test.X(...))` from helpers, or return `test.X(...)`. Cite the raise or return line. A `test.X(...)` call that is neither returned nor raised, nor passed on, reports nothing, so the statement it is meant to check is not tested. Report it in step 8 as a test that looks wrong.
+
+A suite can inherit tests by subclassing another suite class, for example `IS1401Test` subclasses `MS0501Test` and runs its `test_ms05_*` tests.
 
 The nmos-testing docs define the results in `docs/2.0. Usage.md`, under Understanding the Results (`https://specs.amwa.tv/nmos-testing/latest/2.0.%20Usage/#understanding-the-results`):
 - **Fail**: a required feature is implemented incorrectly.

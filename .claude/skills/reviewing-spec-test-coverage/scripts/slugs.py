@@ -105,6 +105,13 @@ def site_anchors(source):
     return anchors(source, site_slug, '_')
 
 
+def gh_pages_symlink(repo, path):
+    """Whether path on the spec repository's gh-pages branch is a symlink, such as latest."""
+    out = subprocess.run(['git', '-C', repo, 'ls-tree', 'origin/gh-pages', path],
+                         capture_output=True, text=True, check=True).stdout
+    return out.startswith('120000 ')
+
+
 def deployed_ids(repo, version, page):
     """id attributes of a page as deployed to the spec repository's gh-pages branch."""
     html = git_show(repo, 'origin/gh-pages', f'{version}/{unquote(page)}/index.html')

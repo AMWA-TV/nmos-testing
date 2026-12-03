@@ -16,11 +16,13 @@
 
 Usage: extract.py <spec repo path> <sha>
 
-Prints one block per page in the order of docs/README.md. Each line gives the
-section, its GitHub and site anchors, the levels the sentence quotes, and the
-sentence with links reduced to their text. Lines marked "item" are list items
-under a sentence that ends with a colon; indentation shows nesting. Review the
-output: sentence splitting is approximate.
+Prints one block per page in the order of docs/README.md, then any page it does
+not link, in file-name order. Each line gives the section, its GitHub and site
+anchors, the levels the sentence quotes, and the sentence with links reduced to
+their text. Lines marked "item" are list items under a sentence that ends with
+a colon; indentation shows nesting. Lines marked "row" are table rows, with
+their cells joined by " … ", that quote a keyword or follow such a sentence.
+Review the output: sentence splitting is approximate.
 """
 
 import re
@@ -35,6 +37,7 @@ LEVELS = [
 ]
 INTERPRETATION = re.compile(r'RFC ?2119|RFC ?8174|BCP ?14|are to be interpreted', re.I)
 LIST_ITEM = re.compile(r'^(\s*)([-*+]|\d+\.)\s+(.*)$')
+TABLE_SEPARATOR = re.compile(r'^\s*\|?\s*:?-{3,}')
 SENTENCE_END = re.compile(r'(?<=[.!?])(?<!\be\.g\.)(?<!\bi\.e\.)\s+(?=[A-Z\0\["(])')
 
 
@@ -66,11 +69,15 @@ def pages(repo, sha):
 
 
 def blocks(source):
-    """Paragraphs and list items as (indent or None, text), with the heading index they follow."""
+    """(heading index, indent, text) for each paragraph, list item and table body row.
+
+    The indent is None for a paragraph and 'row' for a table row.
+    """
     in_fence = False
     current, indent = [], None
     heading = -1
-    for line in source.split('\n') + ['']:
+    lines = source.split('\n') + ['']
+    for number, line in enumerate(lines):
         if FENCE.match(line):
             in_fence = not in_fence
             if current:
@@ -89,13 +96,19 @@ def blocks(source):
                 heading += 1
             elif item:
                 current, indent = [item.group(3).strip()], len(item.group(1))
+            elif line.lstrip().startswith('|') and not TABLE_SEPARATOR.match(line) \
+                    and not TABLE_SEPARATOR.match(lines[number + 1]):
+                row = [c.strip() for c in line.strip().strip('|').split('|')]
+                yield heading, 'row', ' … '.join(c for c in row if c)
             continue
         current.append(line.strip())
 
 
 def main(repo, sha):
     order, rest = pages(repo, sha)
-    if rest:
+    if not order:
+        print('# No pages linked from docs/README.md, so pages are in file-name order')
+    elif rest:
         print(f'# Pages not linked from docs/README.md: {", ".join(rest)}')
     for page in order + rest:
         source = git_show(repo, sha, f'docs/{page}')
@@ -109,6 +122,11 @@ def main(repo, sha):
             section = heads[index] if index >= 0 else heads[0] if heads else ''
             anchor = (gh[index], site[index]) if index >= 0 else (gh[0], site[0]) if gh else ('', '')
             text = link_text(text)
+            if indent == 'row':
+                found = levels(text)
+                if found or intro is not None:
+                    print(f'{section} #{anchor[0]} (site #{anchor[1]}) | row | {",".join(found) or "-"} | {text}')
+                continue
             level = -1 if indent is None else indent
             if intro is not None and level <= intro:
                 intro = None
@@ -125,4 +143,7 @@ def main(repo, sha):
 
 
 if __name__ == '__main__':
+    if len(sys.argv) != 3:
+        print(__doc__)
+        sys.exit(0 if sys.argv[1:] in (['-h'], ['--help']) else 2)
     main(sys.argv[1], sys.argv[2])

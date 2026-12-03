@@ -23,8 +23,11 @@ Usage:
 --spec-url is the prefix of spec page links: either
 https://github.com/<owner>/<repo>/blob/<sha>/docs/ or a specs.amwa.tv base such as
 https://specs.amwa.tv/<spec>/<version>/. For the site, anchors are read from the
-gh-pages branch of --spec-repo, which must have origin/gh-pages.
+gh-pages branch of --spec-repo, which must have origin/gh-pages. A version that
+is a symlink there, such as latest, is read from its target.
 --tests-url is https://github.com/<owner>/<repo>/blob/<sha>/.
+Give --suite once for each file that defines a suite's tests, for example again
+with the same ID for the class a suite inherits tests from.
 
 Prints the first and last line of each distinct code range for review, and
 reports problems: broken code links, test IDs, spec anchors and quotes,
@@ -40,7 +43,7 @@ import sys
 from collections import Counter
 from urllib.parse import unquote
 
-from slugs import deployed_ids, git_show, github_anchors, normalize
+from slugs import deployed_ids, gh_pages_symlink, git_show, github_anchors, normalize
 
 LEVELS = [
     ('REQUIRED', r'\b(MUST|REQUIRED|SHALL)\b'),
@@ -70,7 +73,7 @@ def test_ids(text):
     for a, b in TEST_RANGE.findall(text):
         width = len(a)
         ids |= {f'test_{i:0{width}d}' for i in range(int(a), int(b) + 1)}
-    return ids | set(re.findall(r'test_\d+', text))
+    return ids | set(re.findall(r'test_\w+', text))
 
 
 class Spec:
@@ -78,6 +81,8 @@ class Spec:
         self.repo, self.sha, self.url = repo, sha, url
         self.site = 'specs.amwa.tv' in url
         self.version = url.rstrip('/').rsplit('/', 1)[1] if self.site else None
+        if self.site and gh_pages_symlink(repo, self.version):
+            self.version = git_show(repo, 'origin/gh-pages', self.version).strip()
         self.link = re.compile(re.escape(url) + r'([^#)\s]+?)(?:\.md)?/?(?:#([^)\s]+))?(?=\))')
         self.sources, self.anchors = {}, {}
 
@@ -143,7 +148,8 @@ def check_test_ids(rows, notes, args):
     print('== Test IDs')
     defined = {}
     for suite, path in args.suite:
-        defined[suite] = set(re.findall(r'def (test_\d+)\(', git_show(args.tests_repo, args.tests_sha, path)))
+        source = git_show(args.tests_repo, args.tests_sha, path)
+        defined.setdefault(suite, set()).update(re.findall(r'def (test_\w+)\(', source))
     pairs = [(row[1], row[2]) for row in rows if row[1] != '—']
     pairs += notes
     for suite_cell, tests in pairs:
@@ -229,7 +235,7 @@ def check_counts(doc, rows, no_keyword, sections, summaries):
         quote_match = re.search(r'"(.*)"', row[0])
         quote = quote_match.group(1) if quote_match else ''
         suite, assertion, note = row[1], row[3], row[4]
-        manual = '**Manual**' in assertion or '**Manual**' in note
+        manual = ('**Manual**' in assertion or '**Manual**' in note) and not note.startswith('Partially covered.')
         if suite != '—' and not manual:
             kind = 'covered'
             if note.startswith('No reason given.'):
