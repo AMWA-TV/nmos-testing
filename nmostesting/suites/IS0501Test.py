@@ -995,6 +995,9 @@ class IS0501Test(GenericTest):
                 url = self.url + "single/senders/{}/transportfile".format(sender)
                 valid, response = self.do_request("GET", url)
                 if valid and response.status_code == 200:
+                    # The transport file SHOULD be served as application/sdp (Behaviour: RTP Transport Type), so a
+                    # missing or different Content-Type, or additional parameters, is a warning. A charset parameter
+                    # is a failure, since RFC 8866 Section 8.1 registers application/sdp with no parameters.
                     valid, message = check_content_type(response.headers, "application/sdp")
                     if valid and message != "":
                         return test.FAIL(message)
