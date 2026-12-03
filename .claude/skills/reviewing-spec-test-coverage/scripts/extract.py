@@ -23,6 +23,10 @@ their text. Lines marked "item" are list items under a sentence that ends with
 a colon; indentation shows nesting. Lines marked "row" are table rows, with
 their cells joined by " … ", that quote a keyword or follow such a sentence.
 Review the output: sentence splitting is approximate.
+
+Ends with the sentences that use "must", "shall", "should", "required" or
+"recommended" in lowercase and no keyword in capitals: all of them if there
+are few, otherwise a count for each page and its first few.
 """
 
 import re
@@ -35,6 +39,8 @@ LEVELS = [
     ('RECOMMENDED', r'\b(SHOULD|RECOMMENDED)\b'),
     ('OPTIONAL', r'\b(MAY|OPTIONAL)\b'),
 ]
+LOWERCASE = re.compile(r'\b(must|shall|should|required|recommended)\b')
+LOWERCASE_ALL, LOWERCASE_PER_PAGE = 20, 3
 INTERPRETATION = re.compile(r'RFC ?2119|RFC ?8174|BCP ?14|are to be interpreted', re.I)
 LIST_ITEM = re.compile(r'^(\s*)([-*+]|\d+\.)\s+(.*)$')
 TABLE_SEPARATOR = re.compile(r'^\s*\|?\s*:?-{3,}')
@@ -110,6 +116,7 @@ def main(repo, sha):
         print('# No pages linked from docs/README.md, so pages are in file-name order')
     elif rest:
         print(f'# Pages not linked from docs/README.md: {", ".join(rest)}')
+    lowercase = {}
     for page in order + rest:
         source = git_show(repo, sha, f'docs/{page}')
         heads = [text for _, text in headings(source)]
@@ -134,12 +141,21 @@ def main(repo, sha):
                 found = levels(sentence)
                 if INTERPRETATION.search(sentence):
                     continue
+                if not found and LOWERCASE.search(re.sub(r'`[^`]*`', '', sentence)):
+                    lowercase.setdefault(page, []).append(f'{section} #{anchor[0]} (site #{anchor[1]}) | {sentence}')
                 if found or intro is not None:
                     where = f'{section} #{anchor[0]} (site #{anchor[1]})'
                     kind = 'sentence' if found else f'{"  " * (level // 2)}item'
                     print(f'{where} | {kind} | {",".join(found) or "-"} | {sentence}')
             if text.endswith(':') and levels(text):
                 intro = level
+    total = sum(len(s) for s in lowercase.values())
+    print(f'\n## Lowercase keywords: {total} sentences')
+    for page, sentences in lowercase.items():
+        shown = sentences if total <= LOWERCASE_ALL else sentences[:LOWERCASE_PER_PAGE]
+        print(f'# {page}: {len(sentences)}')
+        for sentence in shown:
+            print(sentence)
 
 
 if __name__ == '__main__':

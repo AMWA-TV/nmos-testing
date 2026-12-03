@@ -43,6 +43,7 @@ Each suite subclasses `GenericTest` (`nmostesting/GenericTest.py`). For every AP
 The shared API pages (APIs, APIs: Server Side Implementation Notes, APIs: Client Side Implementation Notes) mostly map to these automatic tests. Say "As in other suites" in the note.
 
 No suite tests these general NMOS requirements. Each is a general-requirement reason (the third kind in SKILL.md Definitions), not a gap in the suite under review. Check each one at the pinned commit against `GenericTest`, the mocks, `ControllerTest` and the Controller suites, for example IS-04-04 and IS-05-03.
+- Trailing slashes in a client's request URLs. `ControllerTest` checks only the URLs of IS-05 `PATCH /staged` requests, so for any other API this remains a general requirement that no suite tests.
 - Redirects (`301`, trailing-slash variants), for servers and for Controllers. `do_request` follows redirects, so a check never sees a `301` and cannot test whether one is sent or handled. The mock Node never sends one.
 - A Controller's handling of ranges of response codes, and its explicit handling of particular codes. The mocks send only the error codes particular tests need.
 - A Controller supporting multiple versions of the NMOS APIs at the same time.
