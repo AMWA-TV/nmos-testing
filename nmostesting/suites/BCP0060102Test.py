@@ -1044,7 +1044,7 @@ class BCP0060102Test(ControllerTest):
                         return test.FAIL('Receiver did not connect to correct sender')
 
                 if 'sender_id' not in patch_requests[0]['data'] or not patch_requests[0]['data']['sender_id']:
-                    return test.WARNING('Sender id SHOULD be set in patch request')
+                    return test.FAIL('Sender id MUST be set in patch request')
 
                 # Check patched SDP parameters are what were expected
                 patched_sdp = self.node.patched_sdp[receiver['id']]
