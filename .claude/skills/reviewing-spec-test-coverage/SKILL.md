@@ -8,9 +8,9 @@ disable-model-invocation: true
 
 The output is a markdown file with one table per spec page and a summary of the counts. Each row quotes one statement and names the test and the line that reports a result for it, or says why it is not tested:
 
-| Spec requirement | Suite | Test | Assertion | Notes |
-|---|---|---|---|---|
-| [Content Types](https://specs.amwa.tv/is-05/v1.1.x/APIs/#content-types): "All APIs MUST provide a JSON representation signalled via `Content-Type: application/json` headers." | IS-05-01 | automatic tests | [L369-371](https://github.com/AMWA-TV/nmos-testing/blob/f9081dd11e5cd9cee45b780fe3b55275248017df/nmostesting/GenericTest.py#L369-L371) | As in other suites. |
+| Spec requirement | Applies to | Suite | Test | Assertion | Notes |
+|---|---|---|---|---|---|
+| [Content Types](https://specs.amwa.tv/is-05/v1.1.x/APIs/#content-types): "All APIs MUST provide a JSON representation signalled via `Content-Type: application/json` headers." | API | IS-05-01 | automatic tests | [L369-371](https://github.com/AMWA-TV/nmos-testing/blob/f9081dd11e5cd9cee45b780fe3b55275248017df/nmostesting/GenericTest.py#L369-L371) | As in other suites. |
 
 The workflow reads both repositories at pinned commits, so the result does not depend on what is checked out. A separate report to the user lists problems found on the way. The scripts are in this skill's `scripts/` directory.
 
@@ -40,6 +40,8 @@ Every step is read-only apart from the coverage file and scratch files beside it
 - A requirement repeated on another page is a separate statement on each page. Report the repetition in step 8, especially when the copies differ.
 - A statement that requires conformance to another page or section, for example "Controllers MUST adhere to the Client Side Implementation Notes", is a statement too. Its coverage follows the rows for that page, so name them in the note.
 - `docs/README.md` is the index, and gets no section.
+
+**Applies to.** The party a statement requires something of. "API" is the implementation that provides an API, such as a Node, Device or Registry. "Client" is a client or Controller. Split a statement that requires something of both into a row for each.
 
 **Level.** REQUIRED covers MUST, MUST NOT, REQUIRED, SHALL and SHALL NOT. RECOMMENDED covers SHOULD, SHOULD NOT and RECOMMENDED. OPTIONAL covers MAY and OPTIONAL. A row counts once for each level it quotes, so a row with two MUSTs counts once. Keywords count only in capitals. A sentence that states a requirement with a lowercase "must", "should" or "may", as older specs sometimes do, is a statement without a keyword if a test reports a result for it, and the result convention applies at the level of its lowercase keyword.
 
@@ -97,7 +99,7 @@ For a specs.amwa.tv URL, find the commit the site was built from: `git log -1 --
 - **Partially covered:** start the note "Partially covered." and give the reason. Without a reason, say what is checked and what is not, naming any nested-list items that are not checked.
 - **Exception to the result convention:** mark it in the Assertion cell, for example "(**Fail**)" on a SHOULD or "(**Warning**)" on a MUST. Do not mark rows that follow the convention.
 
-**6. Count and summarize.** Fill in each section's `<summary>` line and the Summary table, counting each statement at each level it quotes in one column: Covered, with partial coverage in brackets ("35 (6 partially)"); Not tested, with a reason, which includes tests whose result is **Manual**; or Not tested, for rows that start "No reason given." Write "—" for a zero count. Statements without a keyword have their own row and count as covered.
+**6. Count and summarize.** Fill in each section's `<summary>` line and the Summary table, counting each statement under its Applies to party, at each level it quotes, in one column: Covered, with partial coverage in brackets ("35 (6 partially)"); Not tested, with a reason, which includes tests whose result is **Manual**; or Not tested, for rows that start "No reason given." Write "—" for a zero count. Statements without a keyword have their own row and count as covered.
 
 **7. Verify.** Run `python3 scripts/verify.py --help` for its arguments, then run it on the file. Give `--suite` once for each file that defines a suite's tests, including the class it inherits tests from. It checks the code links, test IDs, spec anchors, reference links, quotes, and the counts in the Summary table and each `<summary>` line, and looks for unfilled placeholders. It prints the first and last line of each distinct code range. Read those lines to confirm each range is the intended one, because a script cannot judge intent. Fix each problem it reports and run it again.
 
@@ -106,7 +108,7 @@ For a specs.amwa.tv URL, find the commit the site was built from: `git log -1 --
 - Requirements the spec repeats on more than one page, and any differences between the copies.
 - Sentences that read as requirements but use a keyword only in lowercase, and the result any test gives them. When there are more than about ten, give the count for each page and a few examples.
 - Results stricter or weaker than the convention, and tests that look wrong, such as severities that are the wrong way round.
-- Statements untested with no reason given. Summarize client statements untested because the spec has no Controller suite in one line.
+- Statements untested with no reason given, API statements first. Summarize client statements untested because the spec has no Controller suite in one line.
 - Discussion comments whose reasons no longer hold at the pinned commits, one line each, and any coverage table that was skipped. Do not review the rest of the discussion.
 - Broken links within the spec, and pages that `docs/README.md` does not link.
 

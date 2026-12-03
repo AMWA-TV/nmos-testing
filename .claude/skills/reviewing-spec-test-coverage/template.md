@@ -17,25 +17,30 @@ Following NMOS Testing [Usage - Understanding the Results](https://specs.amwa.tv
 
 ## Summary
 
-| Level | Statements | Covered | Not tested, with a reason | Not tested |
-|---|---|---|---|---|
-| REQUIRED (MUST, MUST NOT) | <n> | <n> (<n> partially) | <n> | <n> |
-| RECOMMENDED (SHOULD, SHOULD NOT) | <n> | <n> (<n> partially) | <n> | <n> |
-| OPTIONAL (MAY) | <n> | <n> (<n> partially) | <n> | <n> |
-| No keyword | <n> | <n> | — | — |
-| Total | <n> | <n> (<n> partially) | <n> | <n> |
+| Applies to | Level | Statements | Covered | Not tested, with a reason | Not tested |
+|---|---|---|---|---|---|
+| API | REQUIRED (MUST, MUST NOT) | <n> | <n> (<n> partially) | <n> | <n> |
+| API | RECOMMENDED (SHOULD, SHOULD NOT) | <n> | <n> (<n> partially) | <n> | <n> |
+| API | OPTIONAL (MAY) | <n> | <n> (<n> partially) | <n> | <n> |
+| API | Total | <n> | <n> (<n> partially) | <n> | <n> |
+| Client | REQUIRED (MUST, MUST NOT) | <n> | <n> (<n> partially) | <n> | <n> |
+| Client | RECOMMENDED (SHOULD, SHOULD NOT) | <n> | <n> (<n> partially) | <n> | <n> |
+| Client | OPTIONAL (MAY) | <n> | <n> (<n> partially) | <n> | <n> |
+| Client | Total | <n> | <n> (<n> partially) | <n> | <n> |
+| — | No keyword | <n> | <n> | — | — |
+| — | Total | <n> | <n> (<n> partially) | <n> | <n> |
 
-A row counts once for each level it quotes. A statement counts as not tested with a reason when the discussion or the test code explains why, when this version of the spec makes it untestable, when it is a general NMOS requirement that no suite tests, so the test belongs in the shared test code, or when it is a MAY that permits behaviour no check would reject. A note that only says a statement is not tested doesn't count as a reason, and that row starts "No reason given." <Any other counting decision a reader needs, such as tests whose result is **Manual**.>
+API statements are about the implementation that provides an API, such as a Node, Device or Registry, and Client statements are about clients and Controllers. A row counts once for each level it quotes. A statement counts as not tested with a reason when the discussion or the test code explains why, when this version of the spec makes it untestable, when it is a general NMOS requirement that no suite tests, so the test belongs in the shared test code, or when it is a MAY that permits behaviour no check would reject. A note that only says a statement is not tested doesn't count as a reason, and that row starts "No reason given." <Any other counting decision a reader needs, such as tests whose result is **Manual**.>
 
 ## [<Page title>](<page link>)
 
 <details>
 <summary><n> statements: <n> covered (<n> partially), <n> not tested with a reason, <n> not tested</summary>
 
-| Spec requirement | Suite | Test | Assertion | Notes |
-|---|---|---|---|---|
-| [<Section>](<page link>#<anchor>): "<quoted sentence>" | <SUITE-ID> | test_<nn>, test_<nn>–test_<nn> | [L<a>-<b>](<code permalink>#L<a>-L<b>) | |
-| [<Section>](<page link>#<anchor>): "<quoted sentence>" | — | — | — | [PR comment][<ref>]: "<quoted reason>" |
+| Spec requirement | Applies to | Suite | Test | Assertion | Notes |
+|---|---|---|---|---|---|
+| [<Section>](<page link>#<anchor>): "<quoted sentence>" | API | <SUITE-ID> | test_<nn>, test_<nn>–test_<nn> | [L<a>-<b>](<code permalink>#L<a>-L<b>) | |
+| [<Section>](<page link>#<anchor>): "<quoted sentence>" | Client | — | — | — | [PR comment][<ref>]: "<quoted reason>" |
 
 </details>
 
@@ -61,6 +66,7 @@ This page has no conformance keyword statements.
 - **Disclosure**: each section with rows puts them in `<details>`, so that the file reads as a list of pages and their counts until a reader opens one. The `<summary>` line counts that section's rows in the same way as the Summary table, and leaves out any part that is zero, including "(0 partially)". `verify.py` prints the expected line for each section. Keep the blank lines after `<summary>` and before `</details>`, which GitHub needs to render the table.
 
 - **Spec requirement**: the section link, a colon, and the quoted statement in straight double quotes. `verify.py` reads these.
+- **Applies to**: "API" or "Client", for the party the statement requires something of (see the Summary). A statement that requires something of both is split into a row for each.
 - **Suite**: the suite ID, or "—" when untested. Use the IDs given to `verify.py --suite`.
 - **Test**: list every test ID that reaches the assertion, using `test_<a>–test_<b>` for a range. Use "automatic tests" for the `GenericTest` tests.
 - **Assertion**: the line range that produces the result, with a few words where the range alone is unclear, for example "(the `PATCH` URLs have no trailing slash)". Add "(**Fail**)", "(**Warning**)" or another result only when it differs from the convention for the statement's level.

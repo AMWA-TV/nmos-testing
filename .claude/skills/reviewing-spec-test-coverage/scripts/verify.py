@@ -30,10 +30,11 @@ Give --suite once for each file that defines a suite's tests, for example again
 with the same ID for the class a suite inherits tests from.
 
 Prints the first and last line of each distinct code range for review, and
-reports problems: broken code links, test IDs, spec anchors and quotes,
-undefined or unused reference links, keywords in the list of statements
-without a keyword, Summary table and per-section <summary> counts that differ
-from the rows, and any angle-bracketed placeholder left outside code. Exits
+reports problems: broken code links, test IDs, spec anchors and quotes, an
+Applies to cell other than API or Client, undefined or unused reference
+links, keywords in the list of statements without a keyword, Summary table
+and per-section <summary> counts that differ from the rows, and any
+angle-bracketed placeholder left outside code. Exits
 with status 1 if any check fails.
 """
 
@@ -50,7 +51,10 @@ LEVELS = [
     ('RECOMMENDED', r'\b(SHOULD|RECOMMENDED)\b'),
     ('OPTIONAL', r'\b(MAY|OPTIONAL)\b'),
 ]
-SUMMARY_ROWS = ['REQUIRED', 'RECOMMENDED', 'OPTIONAL', 'No keyword', 'Total']
+PARTIES = ['API', 'Client']
+SUMMARY_ROWS = [(party, level) for party in PARTIES for level, _ in LEVELS + [('Total', None)]] + \
+    [('—', 'No keyword'), ('—', 'Total')]
+COUNT_KEYS = ['statements', 'covered', 'partially', 'reason', 'not']
 DISCLOSURE_TAGS = {'<details>', '</details>', '<summary>', '</summary>'}
 CELL_SPLIT = re.compile(r'(?<!\\)\|')
 TEST_RANGE = re.compile(r'test_(\d+)\s*[–-]\s*test_(\d+)')
@@ -150,7 +154,7 @@ def check_test_ids(rows, notes, args):
     for suite, path in args.suite:
         source = git_show(args.tests_repo, args.tests_sha, path)
         defined.setdefault(suite, set()).update(re.findall(r'def (test_\w+)\(', source))
-    pairs = [(row[1], row[2]) for row in rows if row[1] != '—']
+    pairs = [(row[2], row[3]) for row in rows if row[2] != '—']
     pairs += notes
     for suite_cell, tests in pairs:
         suites = [s.strip() for s in suite_cell.split(',')]
@@ -234,7 +238,9 @@ def check_counts(doc, rows, no_keyword, sections, summaries):
     for row, section in zip(rows, sections):
         quote_match = re.search(r'"(.*)"', row[0])
         quote = quote_match.group(1) if quote_match else ''
-        suite, assertion, note = row[1], row[3], row[4]
+        party, suite, assertion, note = row[1], row[2], row[4], row[5]
+        if party not in PARTIES:
+            problem(f'Applies to is {party!r}, not {" or ".join(PARTIES)}: {quote[:60]!r}')
         manual = ('**Manual**' in assertion or '**Manual**' in note) and not note.startswith('Partially covered.')
         if suite != '—' and not manual:
             kind = 'covered'
@@ -256,37 +262,40 @@ def check_counts(doc, rows, no_keyword, sections, summaries):
         page = pages.setdefault(section, Counter())
         for level in found:
             for key in keys:
-                counted[(level, key)] += 1
+                counted[(party, level, key)] += 1
                 page[key] += 1
     for section, n in no_keyword.items():
         pages[section] = Counter(statements=n, covered=n)
     no_keyword = sum(no_keyword.values())
-    counted[('No keyword', 'statements')] = counted[('No keyword', 'covered')] = no_keyword
+    counted[('—', 'No keyword', 'statements')] = counted[('—', 'No keyword', 'covered')] = no_keyword
     for section, count in pages.items():
         expected = page_summary(count)
         if section not in summaries:
             problem(f'{section!r} has no <summary> line; expected "{expected}"')
         elif summaries[section] != expected:
             problem(f'{section!r} <summary> says "{summaries[section]}", rows give "{expected}"')
-    for key in ['statements', 'covered', 'partially', 'reason', 'not']:
-        counted[('Total', key)] = sum(counted[(level, key)] for level in SUMMARY_ROWS[:-1])
+    for key in COUNT_KEYS:
+        for party in PARTIES:
+            counted[(party, 'Total', key)] = sum(counted[(party, level, key)] for level, _ in LEVELS)
+        counted[('—', 'Total', key)] = sum(counted[(party, 'Total', key)] for party in PARTIES) + \
+            counted[('—', 'No keyword', key)]
 
     table = {}
     for line in doc.split('\n'):
         row = cells(line) if line.startswith('|') else []
-        if len(row) == 5:
-            for name in SUMMARY_ROWS:
-                if row[0].startswith(name):
-                    table[name] = row[1:]
-    for name in SUMMARY_ROWS:
-        expected = (counted[(name, 'statements')], counted[(name, 'covered')], counted[(name, 'partially')],
-                    counted[(name, 'reason')], counted[(name, 'not')])
+        if len(row) == 6:
+            for party, level in SUMMARY_ROWS:
+                if row[0] == party and row[1].startswith(level):
+                    table[(party, level)] = row[2:]
+    for party, level in SUMMARY_ROWS:
+        name = f'{party} {level}' if party != '—' else level
+        expected = tuple(counted[(party, level, key)] for key in COUNT_KEYS)
         print(f'  {name}: statements {expected[0]}, covered {expected[1]} ({expected[2]} partially), '
               f'with a reason {expected[3]}, not tested {expected[4]}')
-        if name not in table:
+        if (party, level) not in table:
             problem(f'Summary table has no {name} row')
             continue
-        statements, covered, reason, not_tested = (summary_numbers(c) for c in table[name])
+        statements, covered, reason, not_tested = (summary_numbers(c) for c in table[(party, level)])
         if None in (statements, covered, reason, not_tested):
             problem(f'cannot read the Summary {name} row')
             continue
@@ -315,8 +324,8 @@ def main():
             summaries[section] = re.sub(r'</?summary>', '', line).strip()
         elif line.startswith('| ['):
             row = cells(line)
-            if len(row) != 5:
-                problem(f'row does not have 5 cells: {line[:60]!r}')
+            if len(row) != 6:
+                problem(f'row does not have 6 cells: {line[:60]!r}')
                 continue
             rows.append(row)
             sections.append(section)
