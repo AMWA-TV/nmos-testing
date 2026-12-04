@@ -165,7 +165,7 @@ class IS0801Test(GenericTest):
                 if (inputID is None) != (inputChannelIndex is None):
                     msg = ("Both the input and channel index must be set "
                            "to null when a channel is not routed")
-                    test.FAIL(msg)
+                    return test.FAIL(msg)
 
         return test.PASS()
 

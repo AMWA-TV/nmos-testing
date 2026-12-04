@@ -1403,8 +1403,8 @@ class IS1101Test(GenericTest):
             if not valid:
                 return test.FAIL("Unexpected response from the streamcompatibility API: {}".format(response))
             if response.status_code != 200:
-                test.FAIL("The streamcompatibility request for sender {} status has failed: {}"
-                          .format(sender_id, response.json()))
+                return test.FAIL("The streamcompatibility request for sender {} status has failed: {}"
+                                 .format(sender_id, response.json()))
             state = response.json()["state"]
             if state in ["awaiting_essence", "no_essence"]:
                 for i in range(0, CONFIG.STABLE_STATE_ATTEMPTS):

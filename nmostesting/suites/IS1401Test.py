@@ -293,9 +293,9 @@ class IS1401Test(MS0501Test):
 
         for role_path in response:
             if role_path != "root" and not role_path.startswith("root."):
-                test.FAIL("Unexpected role path syntax.", "https://specs.amwa.tv/is-14/branches/"
-                          + f"{self.apis[CONFIGURATION_API_KEY]['spec_branch']}"
-                          + "/docs/API_requests.html#url-and-usage")
+                return test.FAIL("Unexpected role path syntax.", "https://specs.amwa.tv/is-14/branches/"
+                                 + f"{self.apis[CONFIGURATION_API_KEY]['spec_branch']}"
+                                 + "/docs/API_requests.html#url-and-usage")
         return test.PASS()
 
     def _check_block_member_role_syntax(self, test: GenericTest, role_path: List[str]):
