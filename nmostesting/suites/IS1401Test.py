@@ -292,7 +292,7 @@ class IS1401Test(MS0501Test):
         response = self._do_request_json(test, "GET", role_paths_endpoint)
 
         for role_path in response:
-            if role_path != "root" and not role_path.startswith("root."):
+            if role_path != "root/" and not role_path.startswith("root."):
                 return test.FAIL("Unexpected role path syntax.", "https://specs.amwa.tv/is-14/branches/"
                                  + f"{self.apis[CONFIGURATION_API_KEY]['spec_branch']}"
                                  + "/docs/API_requests.html#url-and-usage")
