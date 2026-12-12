@@ -28,7 +28,7 @@ A suite helper can report a `(valid, message)` pair, where valid with a non-empt
 
 ## Automatic Tests
 
-Each suite subclasses `GenericTest` (`nmostesting/GenericTest.py`). For every API that has RAML, `GenericTest.basics()` adds automatic tests named `auto_<api>_N`. A suite constructed with `disable_auto=True` runs none of them. `ControllerTest.__init__` defaults it to `True`, so Controller suites run no automatic tests, and a few other suites pass it to `GenericTest.__init__` themselves, for example IS-09-02. Check with `git grep -n disable_auto <sha> -- nmostesting`. Cite their lines in `GenericTest.py` at the test commit.
+Each suite subclasses `GenericTest` (`nmostesting/GenericTest.py`). For every API that has RAML, `GenericTest.basics()` adds automatic tests named `auto_<api>_N`. A suite constructed with `disable_auto=True` runs none of them. The flag comes from the suite's `"disable_auto": True` entry in `TEST_DEFINITIONS` in `nmostesting/NMOSTesting.py`, not from its class, so subclassing `ControllerTest` does not set it. Controller suites and a few others, for example IS-09-02, have that entry. Check with `git grep -n disable_auto <sha> -- nmostesting/NMOSTesting.py`. Cite their lines in `GenericTest.py` at the test commit.
 
 - **Base paths.** `do_test_base_path` requests `/x-nmos` and `/x-nmos/<api>`, and checks for a JSON array containing the next path segment. The base URL before `/x-nmos` is not checked, so other resources there are allowed.
 - **Read resources.** These are every `get`, `head` and `options` resource in the RAML (`Specification.get_reads`), checked by `check_api_resource`:
