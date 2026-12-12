@@ -27,7 +27,7 @@ Ask the user for any input that is missing:
 
 Read [nmos-testing.md](nmos-testing.md) before mapping tests. Use [template.md](template.md) for the output.
 
-Every step is read-only apart from the coverage file and scratch files beside it. The commands are `git show`, `git log`, `git branch -r`, `gh api` GET requests and the bundled scripts. They need no elevated permissions.
+The workflow writes only the coverage file and scratch files beside it. The commands are `git show`, `git log`, `git grep`, `git ls-tree`, `git branch -r`, `gh api` GET requests and the bundled scripts, which run `git show` and `git ls-tree`. They change nothing and need no elevated permissions. The exception is `git fetch`, used only when a commit is not in the local clone (step 1): it adds objects and remote-tracking branches to the clone, and may need network access that a sandbox does not allow.
 
 ## Definitions
 
@@ -76,7 +76,7 @@ Copy this checklist and track progress:
 - [ ] 8. Report findings
 ```
 
-**1. Pin the sources.** Read files at the given commits with `git show <sha>:<path>` or a `git worktree`. Fetch only when a commit is not in the local clone. Do not read the working tree or a rendered page. Use full SHAs in links, and take every line number from the test commit. After any new commit, recompute line numbers from the file rather than mapping old ones.
+**1. Pin the sources.** Read files at the given commits with `git show <sha>:<path>`. Fetch only when a commit is not in the local clone. Do not read the working tree or a rendered page. Use full SHAs in links, and take every line number from the test commit. After any new commit, recompute line numbers from the file rather than mapping old ones.
 
 For a specs.amwa.tv URL, find the commit the site was built from: `git log -1 --format=%s origin/gh-pages -- <version>/` gives a message of the form `Deployed <short sha> to <branch>`. An alias such as `latest` is a symlink on `gh-pages`, so `git log` finds nothing for it: `git show origin/gh-pages:latest` names the version directory to use instead. Pin the spec to that commit, and record the commit's own date (`git log -1 --format=%cs <sha>`), not the date of the deploy.
 
