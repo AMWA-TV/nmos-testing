@@ -32,23 +32,14 @@ are few, otherwise a count for each page and its first few.
 import re
 import sys
 
-from slugs import FENCE, HEADING, git_ls, git_show, github_anchors, headings, link_text, site_anchors
+from slugs import FENCE, HEADING, git_ls, git_show, github_anchors, headings, levels, link_text, site_anchors
 
-LEVELS = [
-    ('REQUIRED', r'\b(MUST|REQUIRED|SHALL)\b'),
-    ('RECOMMENDED', r'\b(SHOULD|RECOMMENDED)\b'),
-    ('OPTIONAL', r'\b(MAY|OPTIONAL)\b'),
-]
 LOWERCASE = re.compile(r'\b(must|shall|should|required|recommended)\b')
 LOWERCASE_ALL, LOWERCASE_PER_PAGE = 20, 3
 INTERPRETATION = re.compile(r'RFC ?2119|RFC ?8174|BCP ?14|are to be interpreted', re.I)
 LIST_ITEM = re.compile(r'^(\s*)([-*+]|\d+\.)\s+(.*)$')
 TABLE_SEPARATOR = re.compile(r'^\s*\|?\s*:?-{3,}')
 SENTENCE_END = re.compile(r'(?<=[.!?])(?<!\be\.g\.)(?<!\bi\.e\.)\s+(?=[A-Z\0\["(])')
-
-
-def levels(text):
-    return [name for name, pattern in LEVELS if re.search(pattern, text)]
 
 
 def split_sentences(text):

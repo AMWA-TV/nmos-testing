@@ -44,13 +44,8 @@ import sys
 from collections import Counter
 from urllib.parse import unquote
 
-from slugs import deployed_ids, gh_pages_symlink, git_show, github_anchors, normalize
+from slugs import LEVELS, deployed_ids, gh_pages_symlink, git_show, github_anchors, levels, normalize
 
-LEVELS = [
-    ('REQUIRED', r'\b(MUST|REQUIRED|SHALL)\b'),
-    ('RECOMMENDED', r'\b(SHOULD|RECOMMENDED)\b'),
-    ('OPTIONAL', r'\b(MAY|OPTIONAL)\b'),
-]
 PARTIES = ['API', 'Client']
 SUMMARY_ROWS = [(party, level) for party in PARTIES for level, _ in LEVELS + [('Total', None)]] + \
     [('—', 'No keyword'), ('—', 'Total')]
@@ -253,7 +248,7 @@ def check_counts(doc, rows, no_keyword, sections, summaries):
         else:
             problem(f'untested row has no note: {quote[:60]!r}')
             kind = 'not'
-        found = [name for name, pattern in LEVELS if re.search(pattern, quote)]
+        found = levels(quote)
         if not found:
             problem(f'row quotes no keyword: {quote[:60]!r}')
         keys = ['statements', kind]

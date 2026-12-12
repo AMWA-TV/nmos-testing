@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Heading anchors as GitHub and specs.amwa.tv make them, and spec source helpers."""
+"""Heading anchors as GitHub and specs.amwa.tv make them, conformance keyword levels, and spec source helpers."""
 
 import re
 import subprocess
@@ -21,6 +21,15 @@ from urllib.parse import unquote
 
 HEADING = re.compile(r'^(#{1,6})\s+(.*?)\s*#*\s*$')
 FENCE = re.compile(r'^\s*(```|~~~)')
+LEVELS = [
+    ('REQUIRED', r'\b(MUST|REQUIRED|SHALL)\b'),
+    ('RECOMMENDED', r'\b(SHOULD|RECOMMENDED)\b'),
+    ('OPTIONAL', r'\b(MAY|OPTIONAL)\b'),
+]
+
+
+def levels(text):
+    return [name for name, pattern in LEVELS if re.search(pattern, text)]
 
 
 def git_show(repo, sha, path):
