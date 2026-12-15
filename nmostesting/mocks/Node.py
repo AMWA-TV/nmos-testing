@@ -815,12 +815,12 @@ NODE_API = Blueprint('node_api', __name__)
 def check_authorization(func):
     def wrapper(*args, **kwargs):
         write = (request.method == 'PATCH')
-        authorized, error_message = IS10Utils.check_authorization(PRIMARY_AUTH,
-                                                                  request.path,
-                                                                  scope="x-nmos-connection",
-                                                                  write=write)
+        authorized, error, error_message = IS10Utils.check_authorization(PRIMARY_AUTH,
+                                                                         request.path,
+                                                                         scope="x-nmos-connection",
+                                                                         write=write)
         if authorized is not True:
-            abort(authorized, description=error_message)
+            abort(IS10Utils.make_authorization_error_response(authorized, error, error_message))
 
         return func(*args, **kwargs)
     # Rename wrapper to allow decoration of decorator
@@ -831,12 +831,12 @@ def check_authorization(func):
 def check_annotation_authorization(func):
     def wrapper(*args, **kwargs):
         write = (request.method == "PATCH")
-        authorized, error_message = IS10Utils.check_authorization(PRIMARY_AUTH,
-                                                                  request.path,
-                                                                  scope="x-nmos-annotation",
-                                                                  write=write)
+        authorized, error, error_message = IS10Utils.check_authorization(PRIMARY_AUTH,
+                                                                         request.path,
+                                                                         scope="x-nmos-annotation",
+                                                                         write=write)
         if authorized is not True:
-            abort(authorized, description=error_message)
+            abort(IS10Utils.make_authorization_error_response(authorized, error, error_message))
 
         return func(*args, **kwargs)
     wrapper.__name__ = func.__name__

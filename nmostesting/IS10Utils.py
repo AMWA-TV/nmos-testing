@@ -25,7 +25,7 @@ from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from cryptography.x509.oid import ExtensionOID, NameOID
-from flask import request
+from flask import make_response, request
 from .TestHelper import get_default_ip, get_mocks_hostname
 
 from . import Config as CONFIG
@@ -179,6 +179,7 @@ class IS10Utils(NMOSUtils):
 
     @staticmethod
     def check_authorization(auth, path, scope="x-nmos-registration", write=False):
+        """Returns (True, None, "") if authorized, otherwise (status code, RFC 6750 error code or None, message)"""
         def _check_path_match(path, path_wildcards):
             path_match = False
             for path_wildcard in path_wildcards:
@@ -189,23 +190,36 @@ class IS10Utils(NMOSUtils):
             return path_match
 
         if CONFIG.ENABLE_AUTH:
+            # Missing credentials get no error code, see https://tools.ietf.org/html/rfc6750#section-3.1
+            if "Authorization" not in request.headers:
+                return 401, None, "Authorization header not found"
+            if not request.headers["Authorization"].startswith("Bearer "):
+                return 401, None, "Bearer not found in Authorization header"
+            jwk = auth.generate_jwk()
             try:
-                if "Authorization" not in request.headers:
-                    return 400, "Authorization header not found"
-                if not request.headers["Authorization"].startswith("Bearer "):
-                    return 400, "Bearer not found in Authorization header"
                 token = request.headers["Authorization"].split(" ")[1]
-                claims = jwt.decode(token, auth.generate_jwk())
+                claims = jwt.decode(token, jwk)
                 claims.validate()
                 if claims["iss"] != auth.make_issuer():
-                    return 401, f"Unexpected issuer, expected: {auth.make_issuer()}, actual: {claims['iss']}"
+                    return 401, "invalid_token", \
+                        f"Unexpected issuer, expected: {auth.make_issuer()}, actual: {claims['iss']}"
                 # TODO: Check 'aud' claim matches 'mocks.<domain>'
-                if not _check_path_match(path, claims[scope]["read"]):
-                    return 403, f"Paths mismatch for {scope} read claims"
-                if write and not _check_path_match(path, claims[scope]["write"]):
-                    return 403, f"Paths mismatch for {scope} write claims"
-            except KeyError as err:
-                return 400, f"KeyError: {err}"
+                if scope not in claims:
+                    return 403, "insufficient_scope", f"{scope} claim not found"
+                if not _check_path_match(path, claims[scope].get("read", [])):
+                    return 403, "insufficient_scope", f"Paths mismatch for {scope} read claims"
+                if write and not _check_path_match(path, claims[scope].get("write", [])):
+                    return 403, "insufficient_scope", f"Paths mismatch for {scope} write claims"
             except Exception as err:
-                return 400, f"Exception: {err}"
-        return True, ""
+                return 401, "invalid_token", f"Invalid token: {err}"
+        return True, None, ""
+
+    @staticmethod
+    def make_authorization_error_response(status_code, error, error_message):
+        """Build an authorization error response as specified in https://tools.ietf.org/html/rfc6750#section-3"""
+        www_authenticate = f'Bearer realm="{request.host}"'
+        if error:
+            www_authenticate += f', error="{error}"'
+        response = make_response(error_message, status_code)
+        response.headers["WWW-Authenticate"] = www_authenticate
+        return response
