@@ -84,6 +84,7 @@ class AuthServer(object):
             auth_app.debug = False
             auth_app.config["AUTH_INSTANCE"] = 1
             self.auth.private_keys = [key_file]
+            self.auth.jwk = None
             port = self.auth.port
             auth_app.register_blueprint(AUTH_API)
 
@@ -105,6 +106,7 @@ class Auth(object):
     def __init__(self, port_increment, version="v1.0"):
         self.port = PORT_BASE + 9 + port_increment
         self.private_keys = KEYS_MOCKS
+        self.jwk = None  # built from private_keys on first use, must be cleared when private_keys change
         self.version = version
         self.protocol = "http"
         self.host = get_default_ip()
@@ -161,8 +163,10 @@ class Auth(object):
         return metadata
 
     def generate_jwk(self):
-        private_key = IS10Utils.read_RSA_private_key(self.private_keys)
-        return IS10Utils.generate_jwk(private_key)
+        if self.jwk is None:
+            private_key = IS10Utils.read_RSA_private_key(self.private_keys)
+            self.jwk = IS10Utils.generate_jwk(private_key)
+        return self.jwk
 
     def generate_token(self, scopes=None, write=False, azp=False, add_claims=True, exp=3600, overrides=None):
         private_key = IS10Utils.read_RSA_private_key(self.private_keys)

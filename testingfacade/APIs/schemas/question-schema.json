@@ -126,6 +126,11 @@
                             "type": "string",
                             "description": "Python class name of the NMOS Testing controller suite, used to select automated test instructions"
                         },
+                        "auth_server_url": {
+                            "type": "string",
+                            "format": "uri",
+                            "description": "URL of the mock Authorization Server metadata, present when authorization is enabled"
+                        },
                         "sender": {
                             "$ref": "resource-details-schema.json"
                         },

@@ -525,6 +525,19 @@ class ControllerTest(GenericTest):
 
             config_text = "It"
 
+        metadata = {'test_class': self.__class__.__name__}
+        auth_text = ""
+        ensure_text = "Please ensure the NCuT has located the test AMWA IS-04 Registry"
+        if self.authorization:
+            auth_server_url = self.primary_auth.make_issuer() + "/.well-known/oauth-authorization-server"
+            metadata['auth_server_url'] = auth_server_url
+            auth_text = textwrap.dedent(f"""
+                        A Test AMWA IS-10 Authorization Server is available via the following URL:
+
+                        {auth_server_url}
+                        """)
+            ensure_text += " and obtained an access token from the test AMWA IS-10 Authorization Server"
+
         question = textwrap.dedent(f"""\
                    These tests validate an NMOS Controller under Test (NCuT).
 
@@ -533,12 +546,9 @@ class ControllerTest(GenericTest):
                    {config_text} is possible to reach the Registry via the following URL:
 
                    {self.mock_registry_base_url}x-nmos/query/{self.query_api_version}
-
-                   Please ensure the NCuT has located the test AMWA IS-04 Registry before clicking the 'Next' button.
-                   """)
+                   """) + auth_text + f"\n{ensure_text} before clicking the 'Next' button.\n"
 
         try:
-            metadata = {'test_class': self.__class__.__name__}
             self.testing_facade_utils.invoke_testing_facade(
                 question, [], test_type="action", metadata=metadata)
 

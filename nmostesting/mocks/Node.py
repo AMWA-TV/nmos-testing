@@ -198,7 +198,6 @@ class Node(object):
         self.receivers = {}
         self.senders = {}
         self.patched_sdp = {}
-        self.auth_cache = {}
         self.annotation_resources = {}
         self.annotation_requests = []
 
@@ -807,27 +806,6 @@ class Node(object):
         self._register_annotation(entry)
         return self.annotation_core(resource), 200
 
-    def check_authorization(self, auth, path, scope, write=False):
-        if not CONFIG.ENABLE_AUTH:
-            return True, ""
-
-        if "Authorization" in request.headers and request.headers["Authorization"].startswith("Bearer ") \
-                and scope in self.auth_cache and \
-                ((write and self.auth_cache[scope]["Write"]) or self.auth_cache[scope]["Read"]):
-            return True, ""
-
-        authorized, error_message = IS10Utils.check_authorization(auth,
-                                                                  path,
-                                                                  scope=scope,
-                                                                  write=write)
-        if authorized:
-            if scope not in self.auth_cache:
-                self.auth_cache[scope] = {"Read": True, "Write": write}
-            else:
-                self.auth_cache[scope]["Read"] = True
-                self.auth_cache[scope]["Write"] = self.auth_cache[scope]["Write"] or write
-        return authorized, error_message
-
 
 NODE = Node(1)
 NODE_API = Blueprint('node_api', __name__)
@@ -837,10 +815,10 @@ NODE_API = Blueprint('node_api', __name__)
 def check_authorization(func):
     def wrapper(*args, **kwargs):
         write = (request.method == 'PATCH')
-        authorized, error_message = NODE.check_authorization(PRIMARY_AUTH,
-                                                             request.path,
-                                                             scope="x-nmos-connection",
-                                                             write=write)
+        authorized, error_message = IS10Utils.check_authorization(PRIMARY_AUTH,
+                                                                  request.path,
+                                                                  scope="x-nmos-connection",
+                                                                  write=write)
         if authorized is not True:
             abort(authorized, description=error_message)
 
@@ -853,10 +831,10 @@ def check_authorization(func):
 def check_annotation_authorization(func):
     def wrapper(*args, **kwargs):
         write = (request.method == "PATCH")
-        authorized, error_message = NODE.check_authorization(PRIMARY_AUTH,
-                                                             request.path,
-                                                             scope="x-nmos-annotation",
-                                                             write=write)
+        authorized, error_message = IS10Utils.check_authorization(PRIMARY_AUTH,
+                                                                  request.path,
+                                                                  scope="x-nmos-annotation",
+                                                                  write=write)
         if authorized is not True:
             abort(authorized, description=error_message)
 

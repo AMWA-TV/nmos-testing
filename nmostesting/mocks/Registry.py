@@ -83,7 +83,6 @@ class Registry(object):
         self.query_api_called = False
         self.paging_limit = 100
         self.pagination_used = False
-        self.auth_cache = {}
 
     def add(self, headers, payload, version):
         self.last_time = time.time()
@@ -167,27 +166,6 @@ class Registry(object):
             except Exception:
                 return None
         return None
-
-    def check_authorization(self, auth, path, scope, write=False):
-        if not ENABLE_AUTH:
-            return True, ""
-
-        if "Authorization" in request.headers and request.headers["Authorization"].startswith("Bearer ") \
-                and scope in self.auth_cache and \
-                ((write and self.auth_cache[scope]["Write"]) or self.auth_cache[scope]["Read"]):
-            return True, ""
-
-        authorized, error_message = IS10Utils.check_authorization(auth,
-                                                                  path,
-                                                                  scope=scope,
-                                                                  write=write)
-        if authorized:
-            if scope not in self.auth_cache:
-                self.auth_cache[scope] = {"Read": True, "Write": write}
-            else:
-                self.auth_cache[scope]["Read"] = True
-                self.auth_cache[scope]["Write"] = self.auth_cache[scope]["Write"] or write
-        return authorized, error_message
 
     # Query API subscription support methods
 
@@ -355,9 +333,28 @@ def check_enabled_and_authorization(func):
         registry = REGISTRIES[flask.current_app.config["REGISTRY_INSTANCE"]]
         if not registry.enabled:
             abort(503)
-        authorized, error_message = registry.check_authorization(PRIMARY_AUTH,
-                                                                 request.path,
-                                                                 scope="x-nmos-registration")
+        authorized, error_message = IS10Utils.check_authorization(PRIMARY_AUTH,
+                                                                  request.path,
+                                                                  scope="x-nmos-registration")
+        if authorized is not True:
+            abort(authorized, description=error_message)
+
+        return func(*args, **kwargs)
+    # Rename wrapper to allow decoration of decorator
+    wrapper.__name__ = func.__name__
+    return wrapper
+
+
+def check_enabled_and_query_authorization(func):
+    def wrapper(*args, **kwargs):
+        registry = REGISTRIES[flask.current_app.config["REGISTRY_INSTANCE"]]
+        if not registry.enabled:
+            abort(503)
+        write = (request.method in ["POST", "DELETE"])
+        authorized, error_message = IS10Utils.check_authorization(PRIMARY_AUTH,
+                                                                  request.path,
+                                                                  scope="x-nmos-query",
+                                                                  write=write)
         if authorized is not True:
             abort(authorized, description=error_message)
 
@@ -465,7 +462,7 @@ def heartbeat(version, node_id):
 
 
 @REGISTRY_API.route('/x-nmos/query', methods=["GET"], strict_slashes=False)
-@check_enabled_and_authorization
+@check_enabled_and_query_authorization
 def query_root():
     base_data = [version + '/' for version in SPECIFICATIONS["is-04"]["versions"]]
 
@@ -473,7 +470,7 @@ def query_root():
 
 
 @REGISTRY_API.route('/x-nmos/query/<version>', methods=["GET"], strict_slashes=False)
-@check_enabled_and_authorization
+@check_enabled_and_query_authorization
 def query(version):
     registry = REGISTRIES[flask.current_app.config["REGISTRY_INSTANCE"]]
     registry.requested_query_api_version = version
@@ -492,7 +489,7 @@ def compare_resources(resource1, resource2):
 
 
 @REGISTRY_API.route('/x-nmos/query/<version>/<resource>', methods=["GET"], strict_slashes=False)
-@check_enabled_and_authorization
+@check_enabled_and_query_authorization
 def query_resource(version, resource):
     registry = REGISTRIES[flask.current_app.config["REGISTRY_INSTANCE"]]
     registry.requested_query_api_version = version
@@ -642,7 +639,7 @@ def query_resource(version, resource):
 
 
 @REGISTRY_API.route('/x-nmos/query/<version>/<resource>/<resource_id>', methods=['GET'], strict_slashes=False)
-@check_enabled_and_authorization
+@check_enabled_and_query_authorization
 def get_resource(version, resource, resource_id):
     registry = REGISTRIES[flask.current_app.config["REGISTRY_INSTANCE"]]
     registry.requested_query_api_version = version
@@ -662,7 +659,7 @@ def get_resource(version, resource, resource_id):
 
 
 @REGISTRY_API.route('/x-nmos/query/<version>/subscriptions', methods=["POST"])
-@check_enabled_and_authorization
+@check_enabled_and_query_authorization
 def post_subscription(version):
     registry = REGISTRIES[flask.current_app.config["REGISTRY_INSTANCE"]]
     registry.requested_query_api_version = version
@@ -706,7 +703,7 @@ def post_subscription(version):
 
 
 @REGISTRY_API.route('/x-nmos/query/<version>/subscriptions/<subscription_id>', methods=["DELETE"])
-@check_enabled_and_authorization
+@check_enabled_and_query_authorization
 def delete_subscription(version, subscription_id):
     registry = REGISTRIES[flask.current_app.config["REGISTRY_INSTANCE"]]
     registry.requested_query_api_version = version
