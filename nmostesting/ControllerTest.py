@@ -525,7 +525,8 @@ class ControllerTest(GenericTest):
 
             config_text = "It"
 
-        metadata = {'test_class': self.__class__.__name__}
+        query_api_url = f"{self.mock_registry_base_url}x-nmos/query/{self.query_api_version}"
+        metadata = {'test_class': self.__class__.__name__, 'query_api_url': query_api_url}
         auth_text = ""
         ensure_text = "Please ensure the NCuT has located the test AMWA IS-04 Registry"
         if self.authorization:
@@ -545,7 +546,7 @@ class ControllerTest(GenericTest):
 
                    {config_text} is possible to reach the Registry via the following URL:
 
-                   {self.mock_registry_base_url}x-nmos/query/{self.query_api_version}
+                   {query_api_url}
                    """) + auth_text + f"\n{ensure_text} before clicking the 'Next' button.\n"
 
         try:

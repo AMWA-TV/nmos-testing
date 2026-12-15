@@ -126,6 +126,11 @@
                             "type": "string",
                             "description": "Python class name of the NMOS Testing controller suite, used to select automated test instructions"
                         },
+                        "query_api_url": {
+                            "type": "string",
+                            "format": "uri",
+                            "description": "URL of the mock Registry's Query API, including the API version"
+                        },
                         "auth_server_url": {
                             "type": "string",
                             "format": "uri",
