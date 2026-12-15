@@ -13,7 +13,7 @@
 # limitations under the License.
 
 # IS-13-02 exercises a Controller against a mock Node that advertises and serves the
-# Annotation API. The cases follow IS-13 v1.0-dev: discovery from the Node services
+# Annotation API. The cases follow IS-13 v1.0: discovery from the Node services
 # array, setting and resetting a Sender label, writing a urn:x-nmos:tag:user: tag,
 # setting a Receiver description, resetting one of its tags and its description, and seeing
 # a label change through the Query API.
