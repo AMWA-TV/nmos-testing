@@ -333,9 +333,11 @@ def check_enabled_and_authorization(func):
         registry = REGISTRIES[flask.current_app.config["REGISTRY_INSTANCE"]]
         if not registry.enabled:
             abort(503)
+        write = (request.method in ["POST", "DELETE"])
         authorized, error, error_message = IS10Utils.check_authorization(PRIMARY_AUTH,
                                                                          request.path,
-                                                                         scope="x-nmos-registration")
+                                                                         scope="x-nmos-registration",
+                                                                         write=write)
         if authorized is not True:
             abort(IS10Utils.make_authorization_error_response(authorized, error, error_message))
 
