@@ -49,8 +49,7 @@ class IS10Utils(NMOSUtils):
         """Generate the JWK for a given RSA private key"""
         rsa_key = RSA.importKey(rsa_private_key)
         public_key = rsa_key.publickey().exportKey(format="PEM")
-        return JsonWebKey.import_key(public_key, {"kty": "RSA", "use": "sig",
-                                                  "key_ops": "verify", "alg": "RS512"}).as_dict()
+        return JsonWebKey.import_key(public_key, {"kty": "RSA", "use": "sig", "alg": "RS512"}).as_dict()
 
     @staticmethod
     def generate_token(rsa_private_key, scopes=None, write=False, azp=False, add_claims=True, exp=3600, overrides=None):
