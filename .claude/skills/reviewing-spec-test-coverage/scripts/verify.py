@@ -336,7 +336,7 @@ def main():
             if link and quote:
                 quotes.append((unquote(link.group(1)), quote.group(1)))
                 no_keyword[section] += 1
-                if any(re.search(pattern, quote.group(1)) for _, pattern in LEVELS):
+                if levels(quote.group(1)):
                     problem(f'statement listed as without a keyword quotes one: {quote.group(1)[:60]!r}')
         else:
             m = re.match(r'\s+(\S+(?:, \S+)*) checks this in (.*?) at \[', line)
