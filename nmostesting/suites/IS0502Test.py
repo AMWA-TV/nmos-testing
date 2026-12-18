@@ -290,17 +290,26 @@ class IS0502Test(GenericTest):
         return True, ""
 
     def test_01(self, test):
-        """Check that version 1.2 or greater of the Node API is available"""
+        """Check that a version of the Node API suitable for the Connection API is available"""
 
-        api = self.apis[NODE_API_KEY]
-        if self.is05_utils.compare_api_version(api["version"], "v1.2") >= 0:
+        # Populating the subscription attribute of each IS-04 Sender and Receiver needs IS-04 v1.2 or later.
+        # Interoperability: IS-04 says the Connection API SHOULD do this in IS-05 v1.0, and MUST from v1.1.
+        # It recommends IS-04 v1.2 or later in IS-05 v1.0 and v1.1, and v1.3 or later from IS-05 v1.2.
+        node_api = self.apis[NODE_API_KEY]
+        conn_api = self.apis[CONN_API_KEY]
+        if self.is05_utils.compare_api_version(node_api["version"], "v1.2") >= 0:
             valid, result = self.do_request("GET", self.node_url)
-            if valid:
-                return test.PASS()
-            else:
+            if not valid:
                 return test.FAIL("Node API did not respond as expected: {}".format(result))
-        else:
+            elif self.is05_utils.compare_api_version(conn_api["version"], "v1.2") >= 0 and \
+                    self.is05_utils.compare_api_version(node_api["version"], "v1.3") < 0:
+                return test.WARNING("Node API should be running v1.3 or greater")
+            else:
+                return test.PASS()
+        elif self.is05_utils.compare_api_version(conn_api["version"], "v1.1") >= 0:
             return test.FAIL("Node API must be running v1.2 or greater")
+        else:
+            return test.WARNING("Node API should be running v1.2 or greater")
 
     def test_02(self, test):
         """At least one Device is showing an IS-05 control advertisement matching the API under test"""
