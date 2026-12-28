@@ -12,10 +12,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-
-from requests.compat import json
-
 from ..GenericTest import GenericTest, NMOSTestException
+from ..IS04Utils import IS04ResourceCache
 from .is08.testConfig import globalConfig
 from .is08.activation import Activation
 from .is08.active import Active
@@ -27,7 +25,7 @@ MAPPING_API_KEY = "channelmapping"
 NODE_API_KEY = "node"
 
 
-class IS0802Test(GenericTest):
+class IS0802Test(GenericTest, IS04ResourceCache):
     """
     Runs Tests covering both IS-04 and IS-05
     """
@@ -41,8 +39,7 @@ class IS0802Test(GenericTest):
         globalConfig.testSuite = self
         globalConfig.apiKey = MAPPING_API_KEY
         self.is05_resources = {"senders": [], "receivers": [], "devices": [], "sources": [], "_requested": []}
-        self.is04_resources = {"senders": [], "receivers": [], "devices": [], "sources": [], "_requested": []}
-        self.node_url = self.apis[NODE_API_KEY]["url"]
+        IS04ResourceCache.__init__(self, self.apis[NODE_API_KEY]["url"])
 
     def test_01(self, test):
         """ Activations result in a Device version number increment"""
@@ -131,35 +128,6 @@ class IS0802Test(GenericTest):
         else:
             return test.FAIL("Not all Input Sources/Receivers are present in the Node API.")
 
-    def get_is04_resources(self, resource_type):
-        """Retrieve all Senders or Receivers from a Node API, keeping hold of the returned objects"""
-        assert resource_type in ["senders", "receivers", "devices", "sources"]
-
-        # Prevent this being executed twice in one test run
-        if resource_type in self.is04_resources["_requested"]:
-            return True, ""
-
-        valid, resources = self.do_request("GET", self.node_url + resource_type)
-        if not valid:
-            return False, "Node API did not respond as expected: {}".format(resources)
-
-        try:
-            for resource in resources.json():
-                self.is04_resources[resource_type].append(resource)
-            self.is04_resources["_requested"].append(resource_type)
-        except json.JSONDecodeError:
-            return False, "Non-JSON response returned from Node API"
-
-        return True, ""
-
-    def refresh_is04_resources(self, resource_type):
-        """Force a re-retrieval of the IS-04 Senders, Receivers or Devices, bypassing the cache"""
-        if resource_type in self.is04_resources["_requested"]:
-            self.is04_resources["_requested"].remove(resource_type)
-            self.is04_resources[resource_type] = []
-
-        return self.get_is04_resources(resource_type)
-
     # hm, see NMOSUtils.do_test_device_control
     def find_device_advertisement(self):
         test = globalConfig.test
@@ -186,8 +154,9 @@ class IS0802Test(GenericTest):
         return devicesWithAdvertisements
 
     def findSourceID(self, sourceID):
-        if not self.get_is04_resources("sources"):
-            raise NMOSTestException(globalConfig.test.FAIL("Could not get sources from Node API"))
+        valid, result = self.get_is04_resources("sources")
+        if not valid:
+            raise NMOSTestException(globalConfig.test.FAIL(result))
         registrySources = self.is04_resources["sources"]
         for source in registrySources:
             if source['id'] == sourceID:
@@ -195,8 +164,9 @@ class IS0802Test(GenericTest):
         return False
 
     def findReceiverID(self, receiverID):
-        if not self.get_is04_resources("receivers"):
-            raise NMOSTestException(globalConfig.test.FAIL("Could not get receivers from Node API"))
+        valid, result = self.get_is04_resources("receivers")
+        if not valid:
+            raise NMOSTestException(globalConfig.test.FAIL(result))
         registryReceivers = self.is04_resources["receivers"]
         for receiver in registryReceivers:
             if receiver['id'] == receiverID:

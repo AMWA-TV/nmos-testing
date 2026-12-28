@@ -19,6 +19,51 @@ from . import TestHelper
 from .NMOSUtils import NMOSUtils
 
 
+class IS04ResourceCache(object):
+    """
+    Mixin for test suites which GET each type of resource from the Node API only once.
+    After a successful get_is04_resources(resource_type), is04_resources[resource_type] is the list of resources.
+    """
+    def __init__(self, node_url):
+        self.node_url = node_url
+        self.is04_resources = {"devices": [], "sources": [], "flows": [], "senders": [], "receivers": [],
+                               "_requested": []}
+
+    def get_is04_resources(self, resource_type):
+        """Retrieve all resources of a type from a Node API, keeping hold of the returned objects"""
+        assert resource_type in ["devices", "sources", "flows", "senders", "receivers"]
+
+        # Prevent this being executed twice in one test run
+        if resource_type in self.is04_resources["_requested"]:
+            return True, ""
+
+        url = self.node_url + resource_type
+        valid, response = TestHelper.do_request("GET", url)
+        if not valid:
+            return False, "Node API did not respond as expected: {}".format(response)
+        if response.status_code != 200:
+            return False, "Node API returned HTTP {} for {}, expected 200".format(response.status_code, url)
+
+        try:
+            resources = response.json()
+        except ValueError:
+            return False, "Non-JSON response returned from Node API"
+        if not isinstance(resources, list):
+            return False, "Node API response for {} is not an array".format(url)
+
+        self.is04_resources[resource_type] = resources
+        self.is04_resources["_requested"].append(resource_type)
+        return True, ""
+
+    def refresh_is04_resources(self, resource_type):
+        """Force a re-retrieval of the resources of a type, bypassing the cache"""
+        if resource_type in self.is04_resources["_requested"]:
+            self.is04_resources["_requested"].remove(resource_type)
+            self.is04_resources[resource_type] = []
+
+        return self.get_is04_resources(resource_type)
+
+
 class IS04Utils(NMOSUtils):
     def __init__(self, url):
         NMOSUtils.__init__(self, url)

@@ -22,6 +22,7 @@ from random import randint
 from jinja2 import Template
 
 from ..GenericTest import GenericTest, NMOSTestException
+from ..IS04Utils import IS04ResourceCache
 from ..IS05Utils import IS05Utils
 from .. import Config as CONFIG
 from ..TestHelper import compare_json, get_default_ip
@@ -30,7 +31,7 @@ NODE_API_KEY = "node"
 CONN_API_KEY = "connection"
 
 
-class IS0502Test(GenericTest):
+class IS0502Test(GenericTest, IS04ResourceCache):
     """
     Runs Tests covering both IS-04 and IS-05
     """
@@ -40,41 +41,11 @@ class IS0502Test(GenericTest):
             "/single/senders/{senderId}/transportfile"
         ]
         GenericTest.__init__(self, apis, omit_paths, **kwargs)
-        self.node_url = self.apis[NODE_API_KEY]["url"]
+        IS04ResourceCache.__init__(self, self.apis[NODE_API_KEY]["url"])
         self.connection_url = self.apis[CONN_API_KEY]["url"]
         self.is05_resources = {"senders": [], "receivers": [], "_requested": [], "transport_types": {},
                                "transport_files": {}}
-        self.is04_resources = {"senders": [], "receivers": [], "_requested": [], "sources": [], "flows": []}
         self.is05_utils = IS05Utils(self.connection_url)
-
-    def get_is04_resources(self, resource_type):
-        """Retrieve all Senders or Receivers from a Node API, keeping hold of the returned objects"""
-        assert resource_type in ["senders", "receivers", "sources", "flows"]
-
-        # Prevent this being executed twice in one test run
-        if resource_type in self.is04_resources["_requested"]:
-            return True, ""
-
-        valid, resources = self.do_request("GET", self.node_url + resource_type)
-        if not valid:
-            return False, "Node API did not respond as expected: {}".format(resources)
-
-        try:
-            for resource in resources.json():
-                self.is04_resources[resource_type].append(resource)
-            self.is04_resources["_requested"].append(resource_type)
-        except json.JSONDecodeError:
-            return False, "Non-JSON response returned from Node API"
-
-        return True, ""
-
-    def refresh_is04_resources(self, resource_type):
-        """Force a re-retrieval of the IS-04 Senders or Receivers, bypassing the cache"""
-        if resource_type in self.is04_resources["_requested"]:
-            self.is04_resources["_requested"].remove(resource_type)
-            self.is04_resources[resource_type] = []
-
-        return self.get_is04_resources(resource_type)
 
     def get_is05_resources(self, resource_type):
         """Retrieve all Senders or Receivers from a Connection API, keeping hold of the returned IDs"""

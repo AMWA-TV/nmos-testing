@@ -12,12 +12,10 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import json
-
 from jsonschema import ValidationError
 
 from ..GenericTest import GenericTest
-from ..IS04Utils import IS04Utils
+from ..IS04Utils import IS04ResourceCache, IS04Utils
 from ..TestHelper import load_resolved_schema
 
 NODE_API_KEY = "node"
@@ -25,44 +23,15 @@ FLOW_REGISTER_KEY = "flow-register"
 SENDER_REGISTER_KEY = "sender-register"
 
 
-class BCP00604Test(GenericTest):
+class BCP00604Test(GenericTest, IS04ResourceCache):
     """
     Runs Node Tests covering BCP-006-04
     """
 
     def __init__(self, apis, **kwargs):
         GenericTest.__init__(self, apis, **kwargs)
-        self.node_url = self.apis[NODE_API_KEY]["url"]
-        self.is04_resources = {
-            "senders": [],
-            "receivers": [],
-            "_requested": [],
-            "sources": [],
-            "flows": [],
-        }
+        IS04ResourceCache.__init__(self, self.apis[NODE_API_KEY]["url"])
         self.is04_utils = IS04Utils(self.node_url)
-
-    # Utility function from IS0502Test
-    def get_is04_resources(self, resource_type):
-        """Retrieve all Senders or Receivers from a Node API, keeping hold of the returned objects"""
-        assert resource_type in ["senders", "receivers", "sources", "flows"]
-
-        # Prevent this being executed twice in one test run
-        if resource_type in self.is04_resources["_requested"]:
-            return True, ""
-
-        valid, resources = self.do_request("GET", self.node_url + resource_type)
-        if not valid:
-            return False, "Node API did not respond as expected: {}".format(resources)
-
-        try:
-            for resource in resources.json():
-                self.is04_resources[resource_type].append(resource)
-            self.is04_resources["_requested"].append(resource_type)
-        except json.JSONDecodeError:
-            return False, "Non-JSON response returned from Node API"
-
-        return True, ""
 
     def has_required_flow_attr(self, flow):
         return flow.get("format") == "urn:x-nmos:format:mux" and flow.get("media_type") == "video/MP2T"
