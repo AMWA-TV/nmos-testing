@@ -515,7 +515,7 @@ class IS1101Test(GenericTest):
 
     def get_another_grain_rate(self, grain_rate):
         numerator = grain_rate["numerator"]
-        denominator = grain_rate["denominator"]
+        denominator = grain_rate.get("denominator", 1)
         if (numerator == 30 or numerator == 25) and denominator == 1:
             return {"numerator": numerator * 2, "denominator": 1}
         if (numerator == 60 or numerator == 50) and denominator == 1:
@@ -1684,7 +1684,7 @@ class IS1101Test(GenericTest):
             )
             if not valid:
                 return test.FAIL("Unexpected response from the streamcompatibility API: {}".format(response))
-            if response.status_code == 422:
+            if response.status_code == 422 and "urn:x-nmos:cap:format:grain_rate" in constraint_set1:
                 return test.UNCLEAR("Sender {} does not support an alternative grain_rate".format(sender_id))
             if response.status_code != 200:
                 return test.FAIL(
@@ -1871,7 +1871,7 @@ class IS1101Test(GenericTest):
             )
             if not valid:
                 return test.FAIL("Unexpected response from the streamcompatibility API: {}".format(response))
-            if response.status_code == 422:
+            if response.status_code == 422 and "urn:x-nmos:cap:format:sample_rate" in constraint_set1:
                 return test.UNCLEAR("Sender {} does not support an alternative sample_rate".format(sender_id))
             if response.status_code != 200:
                 return test.FAIL(

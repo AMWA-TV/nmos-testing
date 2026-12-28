@@ -267,11 +267,14 @@ class IS1101Test(unittest.TestCase):
     def test_unsupported_alternative_rate_is_not_a_failure(self):
         """A Sender may answer 422 to valid Constraints that it is not capable of adhering to"""
         audio = {"sample_rate": {"numerator": 48000}, "bit_depth": 24}
-        for name, flow in (("test_02_02_07_01", {}), ("test_02_02_07_02", audio)):
-            for status, expected in ((422, TestStates.UNCLEAR), (400, TestStates.FAIL)):
+        for name, flow, on_422 in (("test_02_02_07_01", {}, TestStates.UNCLEAR),
+                                   ("test_02_02_07_01", {"grain_rate": {"numerator": 25}}, TestStates.UNCLEAR),
+                                   ("test_02_02_07_01", {"grain_rate": None}, TestStates.FAIL),
+                                   ("test_02_02_07_02", audio, TestStates.UNCLEAR)):
+            for status, expected in ((422, on_422), (400, TestStates.FAIL)):
                 self.suite.do_request = lambda method, url, **kwargs: http_response(status, {}) \
                     if method == "PUT" else self.request(method, url, **kwargs)
-                with self.subTest(test=name, status=status), mock.patch.dict(self.FLOW, flow):
+                with self.subTest(test=name, flow=flow, status=status), mock.patch.dict(self.FLOW, flow):
                     self.assertEqual(getattr(self.suite, name)(Test("Test", name)).state, expected)
 
     def test_alternative_rates_are_valid_and_different(self):
