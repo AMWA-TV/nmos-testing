@@ -21,7 +21,7 @@ from pathlib import Path
 from jsonschema import ValidationError
 
 from ..GenericTest import GenericTest, NMOSTestException, requires_api_version
-from ..IS04Utils import IS04Utils
+from ..IS04Utils import IS04ResourceCache, IS04Utils
 from ..IS05Utils import IS05Utils
 from ..TestHelper import load_resolved_schema
 
@@ -38,7 +38,7 @@ _MXL_TP_PARAMS = ("mxl_domain_id", "mxl_flow_id")
 _PATCH_OK = frozenset((200, 202))
 
 
-class BCP0070301Test(GenericTest):
+class BCP0070301Test(GenericTest, IS04ResourceCache):
     """
     Runs BCP-007-03-01 Tests
     """
@@ -48,39 +48,10 @@ class BCP0070301Test(GenericTest):
             "/single/senders/{senderId}/transportfile",
         ]
         GenericTest.__init__(self, apis, omit_paths, **kwargs)
-        self.node_url = self.apis[NODE_API_KEY]["url"]
+        IS04ResourceCache.__init__(self, self.apis[NODE_API_KEY]["url"])
         self.connection_url = self.apis[CONN_API_KEY]["url"]
         self.is04_utils = IS04Utils(self.node_url)
         self.is05_utils = IS05Utils(self.connection_url)
-        self.is04_resources = {
-            "senders": [],
-            "receivers": [],
-            "_requested": [],
-            "sources": [],
-            "flows": [],
-        }
-
-    # Utility function from IS0502Test
-    def get_is04_resources(self, resource_type):
-        """Retrieve all Senders or Receivers from a Node API, keeping hold of the returned objects"""
-        assert resource_type in ["senders", "receivers", "sources", "flows"]
-
-        # Prevent this being executed twice in one test run
-        if resource_type in self.is04_resources["_requested"]:
-            return True, ""
-
-        valid, resources = self.do_request("GET", self.node_url + resource_type)
-        if not valid:
-            return False, f"Node API did not respond as expected: {resources}"
-
-        try:
-            for resource in resources.json():
-                self.is04_resources[resource_type].append(resource)
-            self.is04_resources["_requested"].append(resource_type)
-        except json.JSONDecodeError:
-            return False, "Non-JSON response returned from Node API"
-
-        return True, ""
 
     def _mxl_senders(self):
         return [s for s in self.is04_resources["senders"] if s.get("transport") == MXL_TRANSPORT]
