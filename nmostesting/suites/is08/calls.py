@@ -18,6 +18,14 @@ from ...GenericTest import NMOSTestException
 from .testConfig import globalConfig
 
 
+class UnexpectedStatusException(NMOSTestException):
+    """The response does not have the expected status code"""
+
+    def __init__(self, result, statusCode):
+        NMOSTestException.__init__(self, result)
+        self.statusCode = statusCode
+
+
 class Call:
 
     def __init__(self, url):
@@ -62,15 +70,17 @@ class Call:
             if statusCode != self.expectedCode:
                 res = self.test.FAIL("Unexpected response code {} from url {}, expected {}"
                                      .format(statusCode, self.url, self.expectedCode))
-                raise NMOSTestException(res)
+                raise UnexpectedStatusException(res, statusCode)
 
     def _checkResponseSchema(self):
         if self.responseSchema is not None:
-            globalConfig.testSuite.check_response(
+            valid, message = globalConfig.testSuite.check_response(
                 self.responseSchema,
                 self._method,
                 self._responseObject
             )
+            if not valid:
+                raise NMOSTestException(self.test.FAIL("Invalid response from {}: {}".format(self.url, message)))
 
     def _getJSON(self):
         try:

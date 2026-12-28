@@ -110,6 +110,9 @@ class Activation:
     def checkLock(self):
         postObject = self._buildPOSTObject()
         self._callInstance.expectedCode = 423
+        self._callInstance.responseSchema = globalConfig.testSuite.get_schema(
+            globalConfig.apiKey, "POST", "/map/activations", 423
+        )
         self._callInstance.post(postObject)
 
     def checkReject(self):

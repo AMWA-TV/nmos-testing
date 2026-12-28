@@ -1421,8 +1421,11 @@ class IS1401Test(MS0501Test):
 
             # Validate that the value of this property holder is an NcBlockMemberDescriptor list
             if not isinstance(property_holders[0].value, list):
-                return test.FAIL(f"Unexpected value for NcBlock members property {NcBlockProperties.MEMBERS.value}: "
-                                 f"{property_holders[0].value} for role path={block.role_path}")
+                test_metadata.error = True
+                test_metadata.error_msg += \
+                    f"Unexpected value for NcBlock members property {NcBlockProperties.MEMBERS.value}: " \
+                    f"{property_holders[0].value} for role path={block.role_path}"
+                break
             for m in property_holders[0].value:
                 self.is14_utils.reference_datatype_schema_validate(test, m,
                                                                    NcBlockMemberDescriptor.__name__,

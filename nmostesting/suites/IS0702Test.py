@@ -772,7 +772,9 @@ class IS0702Test(GenericTest):
         for connection_uri in target_websockets:
             websocket = target_websockets[connection_uri]
             messages = websocket.get_messages()
-            self.check_state_messages(test, messages, connection_sources, run_number)
+            # Each connection only carries the state of its own sources
+            self.check_state_messages(
+                test, messages, {connection_uri: connection_sources[connection_uri]}, run_number)
 
     def check_state_messages(self, test, messages, connection_sources, subscription_command_counter):
         """Checks validity of received state messages"""
