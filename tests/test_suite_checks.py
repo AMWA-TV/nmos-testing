@@ -391,6 +391,43 @@ class IS1101Test(unittest.TestCase):
                     if expected != TestStates.FAIL:
                         self.assertEqual(active, set())
 
+    def test_senders_that_share_an_input_are_given_time_to_settle(self):
+        """The Node applies the changes made since the last delay as one update of the Input and Sender versions"""
+        for name, kind, old, new in (
+                ("test_02_03_05_01", "grain_rate", {"numerator": 25}, {"numerator": 50}),
+                ("test_02_03_05_02", "sample_rate", {"numerator": 48000}, {"numerator": 44100})):
+            for first_state in ("constrained", "active_constraints_violation"):
+                node = {"version": 0, "active": frozenset(), "applied": frozenset()}
+
+                def settle(delay):
+                    if node["active"] != node["applied"]:
+                        node.update(version=node["version"] + 1, applied=node["active"])
+
+                def request(method, url, **kwargs):
+                    sender = next((s for s in ("first", "second") if "/{}/".format(s) in url + "/"), None)
+                    if method == "PUT":
+                        # the constraints that matter to the shared Input are the same for either Sender
+                        node["active"] = frozenset(["constrained"])
+                    if method == "DELETE":
+                        node["active"] = frozenset()
+                    if "/status" in url:
+                        return http_response(200, {"state": first_state if sender == "first" else "constrained"})
+                    if "/flows/" in url:
+                        return http_response(200, {kind: new})
+                    if url.endswith("/properties/") or (sender and url.startswith(self.suite.node_url)):
+                        return http_response(200, {"version": "0:{}".format(node["version"]), "flow_id": "flow"})
+                    return self.request(method, url, **kwargs)
+
+                self.suite.do_request = request
+                senders = ["first", "second"]
+                with self.subTest(test=name, first_state=first_state), \
+                        mock.patch.object(is1101.time, "sleep", side_effect=settle), \
+                        mock.patch.object(self.suite, "flow_format_video", senders), \
+                        mock.patch.object(self.suite, "flow_format_audio", senders), \
+                        mock.patch.object(self.suite, "flow_" + kind, {sender: old for sender in senders}):
+                    result = getattr(self.suite, name)(Test("Test", name))
+                    self.assertEqual((result.state, result.detail), (TestStates.PASS, ""))
+
     def test_alternative_rates_are_valid_and_different(self):
         grain_rates = [{"numerator": n, "denominator": 1} for n in (15, 24, 25, 30, 50, 60, 120)] + \
             [{"numerator": n, "denominator": 1001} for n in (24000, 30000, 60000, 120000)]

@@ -2451,6 +2451,7 @@ class IS1101Test(GenericTest):
                     not_tested = "This device can not constraint grain_rate"
                     # Leave the Sender unconstrained, as after a complete check
                     self.do_request("DELETE", self.compat_url + "senders/" + sender_id + "/constraints/active/")
+                    time.sleep(CONFIG.STABLE_STATE_DELAY)
                     break
 
                 if state in ["awaiting_essence", "no_essence"]:
@@ -2550,6 +2551,8 @@ class IS1101Test(GenericTest):
                             sender_id, response
                         )
                     )
+                # Let the change settle, as the next Sender may share this Input
+                time.sleep(CONFIG.STABLE_STATE_DELAY)
                 tested = True
         if tested:
             return test.PASS()
@@ -2808,6 +2811,7 @@ class IS1101Test(GenericTest):
                     not_tested = "This device can not constraint sample_rate"
                     # Leave the Sender unconstrained, as after a complete check
                     self.do_request("DELETE", self.compat_url + "senders/" + sender_id + "/constraints/active/")
+                    time.sleep(CONFIG.STABLE_STATE_DELAY)
                     break
 
                 if state in ["awaiting_essence", "no_essence"]:
@@ -2904,6 +2908,8 @@ class IS1101Test(GenericTest):
                             sender_id, response
                         )
                     )
+                # Let the change settle, as the next Sender may share this Input
+                time.sleep(CONFIG.STABLE_STATE_DELAY)
                 tested = True
         if tested:
             return test.PASS()
