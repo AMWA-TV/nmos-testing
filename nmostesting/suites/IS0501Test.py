@@ -515,7 +515,7 @@ class IS0501Test(GenericTest):
                     valid2, response2 = self.is05_utils.checkCleanRequestJSON("GET", url + "/")
                     if valid2:
                         try:
-                            senderId = response['sender_id']
+                            senderId = response2['sender_id']
                             msg = "Failed to change sender_id at {}, expected {}, got {}".format(url, id, senderId)
                             if senderId == id:
                                 pass
@@ -542,7 +542,7 @@ class IS0501Test(GenericTest):
                     valid2, response2 = self.is05_utils.checkCleanRequestJSON("GET", url + "/")
                     if valid2:
                         try:
-                            receiverId = response['receiver_id']
+                            receiverId = response2['receiver_id']
                             msg = "Failed to change receiver_id at {}, expected {}, got {}".format(url,
                                                                                                    id,
                                                                                                    receiverId)
@@ -1146,13 +1146,17 @@ class IS0501Test(GenericTest):
                     try:
                         for params in response['transport_params']:
                             try:
-                                schema.update(constraints_response[count])
+                                constraints = constraints_response[count]
                             except IndexError:
                                 return False, "Number of 'legs' in constraints does not match the number in " \
                                               "transport_params"
                             schema["items"]["$schema"] = "http://json-schema.org/draft-04/schema#"
                             try:
                                 self.validate_schema(params, schema["items"])
+                                for name, value in params.items():
+                                    # "auto" is not advertised in the constraints, and null means not configured
+                                    if value not in ("auto", None):
+                                        self.validate_schema(value, constraints.get(name, {}))
                             except ValidationError as e:
                                 return False, "Staged endpoint does not comply with constraints in leg {}: " \
                                               "{}".format(count, str(e))
