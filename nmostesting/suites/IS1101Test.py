@@ -2204,6 +2204,8 @@ class IS1101Test(GenericTest):
                         return test.FAIL("Unexpected response from the streamcompatibility API: {}".format(response))
                     if response.status_code != 204:
                         return test.FAIL("The input {} base edid cannot be deleted".format(input_id))
+                    # Let the change settle, as the next Sender may share this Input
+                    time.sleep(CONFIG.STABLE_STATE_DELAY)
             return test.PASS()
         return test.UNCLEAR("No resources found to perform this test.")
 
@@ -2354,7 +2356,8 @@ class IS1101Test(GenericTest):
                             input_id, response
                         )
                     )
-                if response.content == default_edid:
+                effective_edid_changed = response.content != default_edid
+                if not effective_edid_changed:
                     print("Grain rate constraint are not changing effective EDID")
 
                 valid, response = self.do_request(
@@ -2379,7 +2382,8 @@ class IS1101Test(GenericTest):
                 except KeyError as e:
                     return test.FAIL("Unable to find expected key: {}".format(e))
 
-                if version == self.version[input_id]:
+                # A Sender may meet the constraint by itself, without any change to the Input
+                if effective_edid_changed and version == self.version[input_id]:
                     return test.FAIL("Version should change")
                 valid, response = self.do_request(
                     "GET", self.node_url + "senders/" + sender_id
@@ -2715,7 +2719,8 @@ class IS1101Test(GenericTest):
                             input_id, response
                         )
                     )
-                if response.content == default_edid:
+                effective_edid_changed = response.content != default_edid
+                if not effective_edid_changed:
                     print("Grain rate constraint are not changing effective EDID")
 
                 valid, response = self.do_request(
@@ -2740,7 +2745,8 @@ class IS1101Test(GenericTest):
                 except KeyError as e:
                     return test.FAIL("Unable to find expected key: {}".format(e))
 
-                if version == self.version[input_id]:
+                # A Sender may meet the constraint by itself, without any change to the Input
+                if effective_edid_changed and version == self.version[input_id]:
                     return test.FAIL("Version should change")
                 valid, response = self.do_request(
                     "GET", self.node_url + "senders/" + sender_id
