@@ -45,11 +45,9 @@ class IS0802Test(GenericTest, IS04ResourceCache):
         """ Activations result in a Device version number increment"""
         globalConfig.test = test
 
-        devicesWithAdvertisements = self.find_device_advertisement()
-
-        versionNumbersBeforeActivation = []
-        for device in devicesWithAdvertisements:
-            versionNumbersBeforeActivation.append(device['version'])
+        versionNumbersBeforeActivation = {}
+        for device in self.find_device_advertisement():
+            versionNumbersBeforeActivation[device['id']] = device['version']
 
         outputList = getOutputList()
         if len(outputList) == 0:
@@ -63,12 +61,9 @@ class IS0802Test(GenericTest, IS04ResourceCache):
 
         versionIncremented = False
 
-        counter = 0
-
-        devicesWithAdvertisements = self.find_device_advertisement()
-
-        for device in devicesWithAdvertisements:
-            if device['version'] != versionNumbersBeforeActivation[counter]:
+        for device in self.find_device_advertisement():
+            previousVersion = versionNumbersBeforeActivation.get(device['id'])
+            if previousVersion is not None and device['version'] != previousVersion:
                 versionIncremented = True
 
         if versionIncremented:

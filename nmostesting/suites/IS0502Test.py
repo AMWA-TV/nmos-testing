@@ -1228,6 +1228,8 @@ class IS0502Test(GenericTest, IS04ResourceCache):
             sampler = (2, 2)
         elif sampling == "4:1:1":
             sampler = (4, 1)
+        else:
+            return False
 
         for component in flow_components:
             if component["name"] not in components:

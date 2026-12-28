@@ -124,6 +124,35 @@ class SuitesTest(unittest.TestCase):
                 self.assertEqual(raised.exception.args[0].state, TestStates.FAIL)
                 self.assertIn("Connection timeout", raised.exception.args[0].detail)
 
+    def is0802_test_01(self, before, after):
+        """Run IS-08-02 test_01 with the given Device versions, by id, before and after the activation"""
+        devices = [[{"id": id, "version": version} for id, version in versions.items()] for versions in (before, after)]
+        module = "nmostesting.suites.IS0802Test."
+        suite = object.__new__(IS0802Test)
+        with mock.patch.object(suite, "find_device_advertisement", side_effect=devices), \
+                mock.patch.object(globalConfig, "test"), \
+                mock.patch(module + "getOutputList", return_value=["output"]), \
+                mock.patch(module + "Active"), mock.patch(module + "Activation"):
+            return suite.test_01(Test("Test", "test")).state
+
+    def test_is0802_compares_each_device_with_its_own_version(self):
+        before = {"a": "1:0", "b": "2:0"}
+        for after, expected in (({"a": "1:0", "b": "2:0"}, TestStates.FAIL),
+                                ({"b": "2:0", "a": "1:0"}, TestStates.FAIL),
+                                ({"a": "1:0", "b": "2:0", "c": "3:0"}, TestStates.FAIL),
+                                ({"a": "1:0", "b": "2:1"}, TestStates.PASS)):
+            with self.subTest(after=after):
+                self.assertEqual(self.is0802_test_01(before, after), expected)
+
+    def test_check_sampling(self):
+        components = [{"name": "Y", "width": 1920, "height": 1080},
+                      {"name": "Cb", "width": 960, "height": 1080},
+                      {"name": "Cr", "width": 960, "height": 1080}]
+        for suite in (IS0502Test, BCP0060101Test):
+            for sampling, expected in (("YCbCr-4:2:2", True), ("YCbCr-4:2:0", False), ("YCbCr-4:1:0", False)):
+                with self.subTest(suite=suite.__name__, sampling=sampling):
+                    self.assertIs(suite.check_sampling(None, components, 1920, 1080, sampling), expected)
+
 
 if __name__ == "__main__":
     unittest.main()
