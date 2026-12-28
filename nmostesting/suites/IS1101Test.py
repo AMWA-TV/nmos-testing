@@ -526,7 +526,7 @@ class IS1101Test(GenericTest):
             return {"numerator": numerator * 2, "denominator": 1001}
         if (numerator == 60000 or numerator == 50000) and denominator == 1001:
             return {"numerator": numerator // 2, "denominator": 1001}
-        return "grain_rate not valid"
+        return {"numerator": 30, "denominator": 1}
 
     def get_another_sample_rate(self, sample_rate):
         numerator = sample_rate["numerator"]
@@ -540,7 +540,7 @@ class IS1101Test(GenericTest):
             return {"numerator": 48000}
         if numerator == 88200:
             return {"numerator": 44100}
-        return "sample_rate not valid"
+        return {"numerator": 48000}
 
     def test_02_00(self, test):
         "Reset active constraints of all senders"
@@ -1648,12 +1648,9 @@ class IS1101Test(GenericTest):
                             "enum": [self.flow["media_type"]]
                         }
                     if item == "urn:x-nmos:cap:format:grain_rate":
-                        another_grain_rate = self.get_another_grain_rate(self.flow["grain_rate"])
-                        # get_another_grain_rate returns a string when it knows no alternative
-                        if isinstance(another_grain_rate, dict):
-                            constraint_set1["urn:x-nmos:cap:format:grain_rate"] = {
-                                "enum": [another_grain_rate]
-                            }
+                        constraint_set1["urn:x-nmos:cap:format:grain_rate"] = {
+                            "enum": [self.get_another_grain_rate(self.flow["grain_rate"])]
+                        }
                     if item == "urn:x-nmos:cap:format:frame_width":
                         constraint_set1["urn:x-nmos:cap:format:frame_width"] = {
                             "enum": [self.flow["frame_width"]]
@@ -1687,7 +1684,7 @@ class IS1101Test(GenericTest):
             )
             if not valid:
                 return test.FAIL("Unexpected response from the streamcompatibility API: {}".format(response))
-            if response.status_code == 422 and "urn:x-nmos:cap:format:grain_rate" in constraint_set1:
+            if response.status_code == 422:
                 return test.UNCLEAR("Sender {} does not support an alternative grain_rate".format(sender_id))
             if response.status_code != 200:
                 return test.FAIL(

@@ -156,31 +156,56 @@ class IS08ResponseTest(unittest.TestCase):
         activation.fireActivation()
         activation.checkLock()
 
-    def test_lock_is_released_when_the_error_body_is_invalid(self):
-        activation = self.activate(http_response(202, {"id": {"activation": {}}}), http_response(423, {}),
-                                   http_response(204, b""), http_response(404, self.ERROR))
+    def run_locked(self, locked, deleted):
+        """Run test_06 with the given responses to the second activation and to the deletion of the first"""
+        activation = self.activate(http_response(202, {"id": {"activation": {}}}), locked, deleted,
+                                   http_response(404, self.ERROR))
         with mock.patch.object(is0801, "getOutputList", return_value=["output"]), \
                 mock.patch.object(is0801, "Active"), mock.patch.object(is0801, "Activation", return_value=activation), \
-                mock.patch.object(activation, "addActions"), \
-                mock.patch.object(activation, "delete", wraps=activation.delete) as delete, \
-                self.assertRaises(NMOSTestException) as raised:
-            self.suite.test_06(Test("Test", "test_06"))
-        self.assertIn("schema", raised.exception.args[0].detail)
-        delete.assert_called_once()
+                mock.patch.object(activation, "addActions"), mock.patch.object(is0801.time, "sleep"), \
+                mock.patch.object(activation, "delete", wraps=activation.delete) as delete:
+            try:
+                return self.suite.test_06(Test("Test", "test_06"))
+            finally:
+                delete.assert_called_once()
 
-    def test_accepted_forbidden_route_with_invalid_body_does_not_pass(self):
-        """test_15 passes when the route is refused, and must not take any other failure for a refusal"""
-        route = SimpleNamespace(id="i", getBlockSize=lambda: 2, getRoutableOutputs=lambda: [SimpleNamespace(id="o")])
-        with mock.patch.object(is0801, "getInputList", return_value=[route]), \
+    def test_lock_failure_is_reported_after_deleting_the_activation(self):
+        gone = http_response(204, b"")
+        self.assertEqual(self.run_locked(http_response(423, self.ERROR), gone).state, TestStates.PASS)
+        for locked, deleted, message in ((http_response(423, {}), gone, "schema"),
+                                         (http_response(202, {}), gone, "code 202"),
+                                         (http_response(202, {}), http_response(404, self.ERROR), "code 202")):
+            with self.subTest(message=message), self.assertRaises(NMOSTestException) as raised:
+                self.run_locked(locked, deleted)
+            self.assertIn(message, raised.exception.args[0].detail)
+
+    def test_only_a_400_response_refuses_a_forbidden_route(self):
+        input = SimpleNamespace(id="i", getBlockSize=lambda: 2, getReordering=lambda: False,
+                                getChannelList=lambda: [0] * 4, getRoutableOutputs=lambda: [output])
+        output = SimpleNamespace(id="o", getChannelList=lambda: [0] * 4, getCaps=lambda: {"routable_inputs": ["i"]})
+        accepted = "Was able|could be re-ordered"
+        with mock.patch.object(is0801, "getInputList", return_value=[input]), \
+                mock.patch.object(is0801, "getOutputList", return_value=[output]), \
                 mock.patch.object(is0801, "Action", lambda *args: SimpleNamespace(
                     outputID=args[1], channelJSON=lambda: {})):
-            self.activate(http_response(400, self.ERROR))
-            self.assertEqual(self.suite.test_15(Test("Test", "test_15")).state, TestStates.PASS)
-            for response in (http_response(200, {"id": {}}), http_response(200, {}), (False, "Connection timeout")):
-                with self.subTest(response=response), self.assertRaises(NMOSTestException) as raised:
-                    self.activate(response)
-                    self.suite.test_15(Test("Test", "test_15"))
-                self.assertEqual(raised.exception.args[0].state, TestStates.FAIL)
+            for name in ("test_13", "test_14", "test_15"):
+                for response, state, message in (
+                        (http_response(400, self.ERROR), TestStates.PASS, "^$"),
+                        (http_response(200, {"id": {"activation": {}}}), TestStates.FAIL, accepted),
+                        (http_response(200, {}), TestStates.FAIL, accepted),
+                        (http_response(202, {}), TestStates.FAIL, accepted),
+                        (http_response(400, {}), TestStates.FAIL, "schema"),
+                        (http_response(423, self.ERROR), TestStates.FAIL, "code 423"),
+                        (http_response(500, self.ERROR), TestStates.FAIL, "code 500"),
+                        ((False, "Connection timeout"), TestStates.FAIL, "Connection timeout")):
+                    with self.subTest(test=name, response=response):
+                        self.activate(response)
+                        try:
+                            result = getattr(self.suite, name)(Test("Test", name))
+                        except NMOSTestException as e:
+                            result = e.args[0]
+                        self.assertEqual(result.state, state)
+                        self.assertRegex(result.detail, message)
 
 
 class IS1101Test(unittest.TestCase):
@@ -241,24 +266,25 @@ class IS1101Test(unittest.TestCase):
 
     def test_unsupported_alternative_rate_is_not_a_failure(self):
         """A Sender may answer 422 to valid Constraints that it is not capable of adhering to"""
-        self.suite.get_another_sample_rate = lambda rate: {"numerator": 96000}
         audio = {"sample_rate": {"numerator": 48000}, "bit_depth": 24}
-        no_alternative = {"grain_rate": {"numerator": 24000, "denominator": 1001}}
-        for name, flow, on_422 in (("test_02_02_07_01", {}, TestStates.UNCLEAR),
-                                   ("test_02_02_07_01", no_alternative, TestStates.FAIL),
-                                   ("test_02_02_07_02", audio, TestStates.UNCLEAR)):
-            for status, expected in ((422, on_422), (400, TestStates.FAIL)):
+        for name, flow in (("test_02_02_07_01", {}), ("test_02_02_07_02", audio)):
+            for status, expected in ((422, TestStates.UNCLEAR), (400, TestStates.FAIL)):
                 self.suite.do_request = lambda method, url, **kwargs: http_response(status, {}) \
                     if method == "PUT" else self.request(method, url, **kwargs)
                 with self.subTest(test=name, status=status), mock.patch.dict(self.FLOW, flow):
                     self.assertEqual(getattr(self.suite, name)(Test("Test", name)).state, expected)
 
-    def test_grain_rate_without_alternative_is_left_out(self):
-        self.suite.do_request = self.request
-        with mock.patch.dict(self.FLOW, grain_rate={"numerator": 24000, "denominator": 1001}):
-            self.suite.test_02_02_07_01(Test("Test", "test_02_02_07_01"))
-        second = [r[2]["json"] for r in self.requests if r[0] == "PUT"][0]["constraint_sets"][1]
-        self.assertNotIn("urn:x-nmos:cap:format:grain_rate", second)
+    def test_alternative_rates_are_valid_and_different(self):
+        grain_rates = [{"numerator": n, "denominator": 1} for n in (15, 24, 25, 30, 50, 60, 120)] + \
+            [{"numerator": n, "denominator": 1001} for n in (24000, 30000, 60000, 120000)]
+        sample_rates = [{"numerator": n} for n in (0, 32000, 44100, 48000, 88200, 96000, 192000)]
+        for rates, alternative in ((grain_rates, self.suite.get_another_grain_rate),
+                                   (sample_rates, self.suite.get_another_sample_rate)):
+            for rate in rates:
+                with self.subTest(rate=rate):
+                    self.assertNotEqual(alternative(rate), rate)
+                    self.assertEqual(alternative(rate).keys(), rate.keys())
+                    self.assertTrue(all(type(value) is int for value in alternative(rate).values()))
 
 
 class IS1401RebuildTest(unittest.TestCase):

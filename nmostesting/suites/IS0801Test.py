@@ -146,8 +146,15 @@ class IS0801Test(GenericTest):
             raise e
         try:
             activation.checkLock()
-        finally:
-            activation.delete()
+        except NMOSTestException as e:
+            # Report this failure, whether or not the activation can still be deleted
+            try:
+                activation.delete()
+            except NMOSTestException:
+                pass
+            time.sleep(5)
+            raise e
+        activation.delete()
 
         return test.PASS()
 
@@ -288,14 +295,10 @@ class IS0801Test(GenericTest):
                 activation = Activation()
                 activation.addAction(action)
 
-                try:
-                    activation.checkReject()
-                    return test.PASS()
-                except UnexpectedStatusException:
-                    msg = ("Was able to create a forbidden route between Input {} "
-                           "and Output {} despite routing constraint."
-                           .format(forbiddenRoutes[0], outputInstance.id))
-                    return test.FAIL(msg)
+                msg = ("Was able to create a forbidden route between Input {} "
+                       "and Output {} despite routing constraint."
+                       .format(forbiddenRoutes[0], constrainedOutput['output'].id))
+                return self.check_forbidden_activation(test, activation, msg)
         return test.UNCLEAR("Could not test - no route is forbidden.")
 
     def test_14(self, test):
@@ -365,12 +368,8 @@ class IS0801Test(GenericTest):
                 activation.addAction(blockOneAction)
                 activation.addAction(blockTwoAction)
 
-        try:
-            activation.fireActivation()
-        except UnexpectedStatusException:
-            return test.PASS()
-
-        return test.FAIL("Channels could be re-ordered despite re-ordering constraint.")
+        return self.check_forbidden_activation(
+            test, activation, "Channels could be re-ordered despite re-ordering constraint.")
 
     def test_15(self, test):
         """It is not possible to make an out-of-block route when block_size
@@ -399,12 +398,17 @@ class IS0801Test(GenericTest):
         ]
         activation = Activation()
         activation.addActions(actions)
-        try:
-            activation.fireActivation()
-        except UnexpectedStatusException:
-            return test.PASS()
+        return self.check_forbidden_activation(test, activation, "Was able to break block size routing constraint")
 
-        return test.FAIL("Was able to break block size routing constraint")
+    def check_forbidden_activation(self, test, activation, acceptedMessage):
+        """Check that an activation which breaks a constraint is refused with a 400 response"""
+        try:
+            activation.checkReject()
+        except UnexpectedStatusException as e:
+            if e.statusCode in (200, 202):
+                return test.FAIL(acceptedMessage)
+            raise e
+        return test.PASS()
 
     def check_delayed_activation(self, activationType):
         active = Active()

@@ -21,6 +21,10 @@ from .testConfig import globalConfig
 class UnexpectedStatusException(NMOSTestException):
     """The response does not have the expected status code"""
 
+    def __init__(self, result, statusCode):
+        NMOSTestException.__init__(self, result)
+        self.statusCode = statusCode
+
 
 class Call:
 
@@ -66,7 +70,7 @@ class Call:
             if statusCode != self.expectedCode:
                 res = self.test.FAIL("Unexpected response code {} from url {}, expected {}"
                                      .format(statusCode, self.url, self.expectedCode))
-                raise UnexpectedStatusException(res)
+                raise UnexpectedStatusException(res, statusCode)
 
     def _checkResponseSchema(self):
         if self.responseSchema is not None:
