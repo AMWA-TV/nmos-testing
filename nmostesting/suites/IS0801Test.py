@@ -340,6 +340,9 @@ class IS0801Test(GenericTest):
             if inputInstance.id in targetOutputList.keys():
                 testableInputs.append(inputInstance)
 
+        if len(testableInputs) == 0:
+            return test.UNCLEAR("Could not test - no Input and Output have enough channels to re-order.")
+
         # Cross over blocks one and two on an input and output
         # e.g for a block size of 2:
         # IN            OUT
@@ -351,7 +354,8 @@ class IS0801Test(GenericTest):
         # 3 ____/ \____ 3
         activation = Activation()
         for inputInstance in testableInputs:
-            for inputChannelIndex in range(0, inputInstance.getBlockSize()):
+            blockSize = inputInstance.getBlockSize()
+            for inputChannelIndex in range(0, blockSize):
                 outputChannelIndex = inputChannelIndex + blockSize
                 blockOneAction = Action(
                     inputInstance.id,

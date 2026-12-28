@@ -207,6 +207,33 @@ class IS08ResponseTest(unittest.TestCase):
                         self.assertEqual(result.state, state)
                         self.assertRegex(result.detail, message)
 
+    def run_reordering(self, *inputs):
+        """Run test_14 with Inputs of the given (block size, channels), each with its own 8 channel Output"""
+        def make_input(id, block_size, channels):
+            output = SimpleNamespace(id="o" + id, getChannelList=lambda: [0] * 8)
+            return SimpleNamespace(id=id, getBlockSize=lambda: block_size, getReordering=lambda: False,
+                                   getChannelList=lambda: [0] * channels, getRoutableOutputs=lambda: [output])
+
+        self.activate()
+        with mock.patch.object(is0801, "getInputList", return_value=[
+                make_input(str(i), *input) for i, input in enumerate(inputs)]), \
+                mock.patch.object(Activation, "checkReject", autospec=True) as check_reject:
+            return self.suite.test_14(Test("Test", "test_14")).state, check_reject
+
+    def test_reordering_uses_the_block_size_of_each_input(self):
+        state, check_reject = self.run_reordering((4, 8), (1, 8))
+        self.assertEqual(state, TestStates.PASS)
+        routes = {}
+        for action in check_reject.call_args.args[0].getActions():
+            for channel, route in action.channelJSON().items():
+                routes.setdefault(action.outputID, {})[int(channel)] = route["channel_index"]
+        self.assertEqual(routes, {"o0": {0: 4, 1: 5, 2: 6, 3: 7, 4: 0, 5: 1, 6: 2, 7: 3}, "o1": {0: 1, 1: 0}})
+
+    def test_reordering_without_enough_channels_is_not_tested(self):
+        state, check_reject = self.run_reordering((8, 8))
+        self.assertEqual(state, TestStates.UNCLEAR)
+        check_reject.assert_not_called()
+
 
 class IS1101Test(unittest.TestCase):
     FLOW = {"media_type": "video/raw", "grain_rate": {"numerator": 60, "denominator": 1}, "frame_width": 1920,
@@ -270,7 +297,9 @@ class IS1101Test(unittest.TestCase):
         for name, flow, on_422 in (("test_02_02_07_01", {}, TestStates.UNCLEAR),
                                    ("test_02_02_07_01", {"grain_rate": {"numerator": 25}}, TestStates.UNCLEAR),
                                    ("test_02_02_07_01", {"grain_rate": None}, TestStates.FAIL),
-                                   ("test_02_02_07_02", audio, TestStates.UNCLEAR)):
+                                   ("test_02_02_07_02", audio, TestStates.UNCLEAR),
+                                   ("test_02_03_05_01", {}, TestStates.UNCLEAR),
+                                   ("test_02_03_05_02", {}, TestStates.UNCLEAR)):
             for status, expected in ((422, on_422), (400, TestStates.FAIL)):
                 self.suite.do_request = lambda method, url, **kwargs: http_response(status, {}) \
                     if method == "PUT" else self.request(method, url, **kwargs)

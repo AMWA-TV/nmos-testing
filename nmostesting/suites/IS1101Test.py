@@ -2309,14 +2309,14 @@ class IS1101Test(GenericTest):
                     return test.FAIL(
                         "Unexpected response from the Node API: {}".format(response)
                     )
+                if response.status_code == 422:
+                    return test.UNCLEAR("Sender {} does not support an alternative grain_rate".format(sender_id))
                 if response.status_code != 200:
                     return test.FAIL(
                         "The sender {} is not available in the Node API request: {}".format(
                             sender_id, response
                         )
                     )
-                if response.status_code == 422:
-                    print("Device does not accept grain_rate constraint")
 
                 valid, response = self.do_request(
                     "GET",
@@ -2658,14 +2658,14 @@ class IS1101Test(GenericTest):
                     return test.FAIL(
                         "Unexpected response from the Node API: {}".format(response)
                     )
+                if response.status_code == 422:
+                    return test.UNCLEAR("Sender {} does not support an alternative sample_rate".format(sender_id))
                 if response.status_code != 200:
                     return test.FAIL(
                         "The sender {} is not available in the Node API request: {}".format(
                             sender_id, response
                         )
                     )
-                if response.status_code == 422:
-                    print("Device does not accept grain_rate constraint")
 
                 valid, response = self.do_request(
                     "GET",
