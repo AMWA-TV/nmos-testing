@@ -158,7 +158,7 @@ class TestingFacadeUtils(object):
         # Basic integrity check for response json
         if answer_response['question_id'] is None:
             raise TestingFacadeException("Integrity check failed: result format error: "
-                                         + json.dump(answer_response))
+                                         + json.dumps(answer_response))
 
         if answer_response['question_id'] != question_id:
             raise TestingFacadeException(
