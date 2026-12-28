@@ -513,6 +513,10 @@ class IS1101Test(GenericTest):
     Runs Node Tests covering IS-11 for Senders
     """
 
+    def is_same_rate(self, lhs, rhs):
+        """Compare two rates, whose denominator is optional and defaults to 1"""
+        return lhs["numerator"] == rhs["numerator"] and lhs.get("denominator", 1) == rhs.get("denominator", 1)
+
     def get_another_grain_rate(self, grain_rate):
         numerator = grain_rate["numerator"]
         denominator = grain_rate.get("denominator", 1)
@@ -2517,8 +2521,8 @@ class IS1101Test(GenericTest):
                 except KeyError as e:
                     return test.FAIL("Unable to find expected key: {}".format(e))
 
-                if grain_rate != self.get_another_grain_rate(
-                    self.flow_grain_rate[sender_id]
+                if not self.is_same_rate(
+                    grain_rate, self.get_another_grain_rate(self.flow_grain_rate[sender_id])
                 ):
                     return test.FAIL(
                         "The flow_grain_rate does not match the constraint"
@@ -2862,8 +2866,8 @@ class IS1101Test(GenericTest):
                     return test.FAIL("Non-JSON response returned from Node API")
                 except KeyError as e:
                     return test.FAIL("Unable to find expected key: {}".format(e))
-                if sample_rate != self.get_another_sample_rate(
-                    self.flow_sample_rate[sender_id]
+                if not self.is_same_rate(
+                    sample_rate, self.get_another_sample_rate(self.flow_sample_rate[sender_id])
                 ):
                     return test.FAIL(
                         "The flow_grain_rate does not match the constraint"

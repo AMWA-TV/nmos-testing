@@ -306,6 +306,32 @@ class IS1101Test(unittest.TestCase):
                 with self.subTest(test=name, flow=flow, status=status), mock.patch.dict(self.FLOW, flow):
                     self.assertEqual(getattr(self.suite, name)(Test("Test", name)).state, expected)
 
+    def test_constrained_rate_may_leave_out_the_denominator(self):
+        for name, kind, current, results in (
+                ("test_02_03_05_01", "grain_rate", {"numerator": 25},
+                 (({"numerator": 50}, TestStates.PASS), ({"numerator": 50, "denominator": 1}, TestStates.PASS),
+                  ({"numerator": 50, "denominator": 1001}, TestStates.FAIL), ({"numerator": 25}, TestStates.FAIL))),
+                ("test_02_03_05_02", "sample_rate", {"numerator": 48000},
+                 (({"numerator": 44100}, TestStates.PASS), ({"numerator": 44100, "denominator": 1}, TestStates.PASS),
+                  ({"numerator": 48000}, TestStates.FAIL)))):
+            for rate, expected in results:
+                constrained = []
+
+                def request(method, url, **kwargs):
+                    if method == "PUT":
+                        constrained.append(url)
+                    if method == "GET" and url.startswith(self.suite.node_url):
+                        return http_response(200, {"version": "0:{}".format(len(constrained)), "flow_id": "flow",
+                                                   kind: rate})
+                    if "/status" in url:
+                        return http_response(200, {"state": "constrained"})
+                    return self.request(method, url, **kwargs)
+
+                self.suite.do_request = request
+                with self.subTest(test=name, rate=rate), \
+                        mock.patch.object(self.suite, "flow_" + kind, {"sender": current}):
+                    self.assertEqual(getattr(self.suite, name)(Test("Test", name)).state, expected)
+
     def test_alternative_rates_are_valid_and_different(self):
         grain_rates = [{"numerator": n, "denominator": 1} for n in (15, 24, 25, 30, 50, 60, 120)] + \
             [{"numerator": n, "denominator": 1001} for n in (24000, 30000, 60000, 120000)]
