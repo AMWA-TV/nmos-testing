@@ -2203,6 +2203,8 @@ class IS1101Test(GenericTest):
         if len(self.flow_format_video) == 0:
             return test.UNCLEAR("There is no video format")
 
+        tested = False
+        not_tested = "No resources found to perform this test."
         for sender_id in self.flow_format_video:
             valid, response = self.do_request(
                 "GET", self.compat_url + "senders/" + sender_id + "/inputs/"
@@ -2240,7 +2242,8 @@ class IS1101Test(GenericTest):
                 return test.FAIL("Unable to find expected key: {}".format(e))
 
             if len(inputs) == 0:
-                return test.UNCLEAR("No input supports changing the base EDID")
+                not_tested = "No input supports changing the base EDID"
+                continue
             for input_id in inputs:
                 valid, response = self.do_request(
                     "GET", self.compat_url + "inputs/" + input_id + "/properties/"
@@ -2314,7 +2317,8 @@ class IS1101Test(GenericTest):
                         "Unexpected response from the Node API: {}".format(response)
                     )
                 if response.status_code == 422:
-                    return test.UNCLEAR("Sender {} does not support an alternative grain_rate".format(sender_id))
+                    not_tested = "Sender {} does not support an alternative grain_rate".format(sender_id)
+                    break
                 if response.status_code != 200:
                     return test.FAIL(
                         "The sender {} is not available in the Node API request: {}".format(
@@ -2444,7 +2448,10 @@ class IS1101Test(GenericTest):
                     return test.FAIL("Unable to find expected key: {}".format(e))
 
                 if state == "active_constraints_violation":
-                    return test.UNCLEAR("This device can not constraint grain_rate")
+                    not_tested = "This device can not constraint grain_rate"
+                    # Leave the Sender unconstrained, as after a complete check
+                    self.do_request("DELETE", self.compat_url + "senders/" + sender_id + "/constraints/active/")
+                    break
 
                 if state in ["awaiting_essence", "no_essence"]:
                     for i in range(0, CONFIG.STABLE_STATE_ATTEMPTS):
@@ -2543,8 +2550,10 @@ class IS1101Test(GenericTest):
                             sender_id, response
                         )
                     )
+                tested = True
+        if tested:
             return test.PASS()
-        return test.UNCLEAR("No resources found to perform this test.")
+        return test.UNCLEAR(not_tested)
 
     def test_02_03_05_02(self, test):
         """
@@ -2554,6 +2563,8 @@ class IS1101Test(GenericTest):
         if len(self.flow_format_audio) == 0:
             return test.UNCLEAR("There is no audio format")
 
+        tested = False
+        not_tested = "No resources found to perform this test."
         for sender_id in self.flow_format_audio:
             valid, response = self.do_request(
                 "GET", self.compat_url + "senders/" + sender_id + "/inputs/"
@@ -2591,7 +2602,8 @@ class IS1101Test(GenericTest):
                 return test.FAIL("Unable to find expected key: {}".format(e))
 
             if len(inputs) == 0:
-                return test.UNCLEAR("No input supports changing the base EDID")
+                not_tested = "No input supports changing the base EDID"
+                continue
             for input_id in inputs:
                 valid, response = self.do_request(
                     "GET", self.compat_url + "inputs/" + input_id + "/properties/"
@@ -2663,7 +2675,8 @@ class IS1101Test(GenericTest):
                         "Unexpected response from the Node API: {}".format(response)
                     )
                 if response.status_code == 422:
-                    return test.UNCLEAR("Sender {} does not support an alternative sample_rate".format(sender_id))
+                    not_tested = "Sender {} does not support an alternative sample_rate".format(sender_id)
+                    break
                 if response.status_code != 200:
                     return test.FAIL(
                         "The sender {} is not available in the Node API request: {}".format(
@@ -2792,7 +2805,10 @@ class IS1101Test(GenericTest):
                     return test.FAIL("Unable to find expected key: {}".format(e))
 
                 if state == "active_constraints_violation":
-                    return test.UNCLEAR("This device can not constraint sample_rate")
+                    not_tested = "This device can not constraint sample_rate"
+                    # Leave the Sender unconstrained, as after a complete check
+                    self.do_request("DELETE", self.compat_url + "senders/" + sender_id + "/constraints/active/")
+                    break
 
                 if state in ["awaiting_essence", "no_essence"]:
                     for i in range(0, CONFIG.STABLE_STATE_ATTEMPTS):
@@ -2888,8 +2904,10 @@ class IS1101Test(GenericTest):
                             sender_id, response
                         )
                     )
+                tested = True
+        if tested:
             return test.PASS()
-        return test.UNCLEAR("No resources found to perform this test.")
+        return test.UNCLEAR(not_tested)
 
     def test_02_04(self, test):
         """

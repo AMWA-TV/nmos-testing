@@ -17,6 +17,7 @@ import copy
 
 from ..GenericTest import GenericTest, NMOSTestException
 from ..TestHelper import compare_json
+from ..TestResult import TestStates
 from ..IS05Utils import IS05Utils, SCHEDULED_ABSOLUTE_ACTIVATION, SCHEDULED_RELATIVE_ACTIVATION
 from .is08.action import Action
 from .is08.activation import Activation
@@ -352,8 +353,9 @@ class IS0801Test(GenericTest):
         #       X X
         # 2 ___/ X \___ 2
         # 3 ____/ \____ 3
-        activation = Activation()
         for inputInstance in testableInputs:
+            # Test each Input on its own, as several may share an Output
+            activation = Activation()
             blockSize = inputInstance.getBlockSize()
             for inputChannelIndex in range(0, blockSize):
                 outputChannelIndex = inputChannelIndex + blockSize
@@ -372,8 +374,12 @@ class IS0801Test(GenericTest):
                 activation.addAction(blockOneAction)
                 activation.addAction(blockTwoAction)
 
-        return self.check_forbidden_activation(
-            test, activation, "Channels could be re-ordered despite re-ordering constraint.")
+            result = self.check_forbidden_activation(
+                test, activation, "Channels could be re-ordered despite re-ordering constraint.")
+            if result.state != TestStates.PASS:
+                return result
+
+        return test.PASS()
 
     def test_15(self, test):
         """It is not possible to make an out-of-block route when block_size

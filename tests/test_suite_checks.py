@@ -207,32 +207,43 @@ class IS08ResponseTest(unittest.TestCase):
                         self.assertEqual(result.state, state)
                         self.assertRegex(result.detail, message)
 
-    def run_reordering(self, *inputs):
-        """Run test_14 with Inputs of the given (block size, channels), each with its own 8 channel Output"""
-        def make_input(id, block_size, channels):
-            output = SimpleNamespace(id="o" + id, getChannelList=lambda: [0] * 8)
-            return SimpleNamespace(id=id, getBlockSize=lambda: block_size, getReordering=lambda: False,
-                                   getChannelList=lambda: [0] * channels, getRoutableOutputs=lambda: [output])
+    def run_reordering(self, *inputs, statuses=None):
+        """
+        Run test_14 with Inputs of the given (block size, channels), which share an 8 channel Output.
+        Returns the result state and, for each activation sent, its Inputs and the Input channel of each Output channel.
+        """
+        output = SimpleNamespace(id="o", getChannelList=lambda: [0] * 8)
+        activations = []
 
-        self.activate()
-        with mock.patch.object(is0801, "getInputList", return_value=[
-                make_input(str(i), *input) for i, input in enumerate(inputs)]), \
-                mock.patch.object(Activation, "checkReject", autospec=True) as check_reject:
-            return self.suite.test_14(Test("Test", "test_14")).state, check_reject
+        def request(method, url, json):
+            routes = json["action"]["o"]
+            activations.append(({route["input"] for route in routes.values()},
+                                {int(channel): route["channel_index"] for channel, route in routes.items()}))
+            status = statuses[len(activations) - 1] if statuses else 400
+            return http_response(status, self.ERROR if status == 400 else {"id": {"activation": {}}})
 
-    def test_reordering_uses_the_block_size_of_each_input(self):
-        state, check_reject = self.run_reordering((4, 8), (1, 8))
+        with mock.patch.object(is0801, "getInputList", return_value=[SimpleNamespace(
+                id=str(i), getBlockSize=lambda size=size: size, getReordering=lambda: False,
+                getChannelList=lambda channels=channels: [0] * channels, getRoutableOutputs=lambda: [output]
+                ) for i, (size, channels) in enumerate(inputs)]), \
+                mock.patch("nmostesting.suites.is08.calls.do_request", side_effect=request):
+            return self.suite.test_14(Test("Test", "test_14")).state, activations
+
+    def test_reordering_is_tested_for_each_input(self):
+        """Each Input has its own activation and block size, even if the Output is the same"""
+        state, activations = self.run_reordering((4, 8), (1, 8))
         self.assertEqual(state, TestStates.PASS)
-        routes = {}
-        for action in check_reject.call_args.args[0].getActions():
-            for channel, route in action.channelJSON().items():
-                routes.setdefault(action.outputID, {})[int(channel)] = route["channel_index"]
-        self.assertEqual(routes, {"o0": {0: 4, 1: 5, 2: 6, 3: 7, 4: 0, 5: 1, 6: 2, 7: 3}, "o1": {0: 1, 1: 0}})
+        self.assertEqual(activations, [({"0"}, {0: 4, 1: 5, 2: 6, 3: 7, 4: 0, 5: 1, 6: 2, 7: 3}),
+                                       ({"1"}, {0: 1, 1: 0})])
+
+    def test_reordering_accepted_for_any_input_fails(self):
+        for statuses, sent in (((200, 400), 1), ((400, 200), 2)):
+            with self.subTest(statuses=statuses):
+                state, activations = self.run_reordering((4, 8), (1, 8), statuses=statuses)
+                self.assertEqual((state, len(activations)), (TestStates.FAIL, sent))
 
     def test_reordering_without_enough_channels_is_not_tested(self):
-        state, check_reject = self.run_reordering((8, 8))
-        self.assertEqual(state, TestStates.UNCLEAR)
-        check_reject.assert_not_called()
+        self.assertEqual(self.run_reordering((8, 8)), (TestStates.UNCLEAR, []))
 
 
 class IS1101Test(unittest.TestCase):
@@ -331,6 +342,54 @@ class IS1101Test(unittest.TestCase):
                 with self.subTest(test=name, rate=rate), \
                         mock.patch.object(self.suite, "flow_" + kind, {"sender": current}):
                     self.assertEqual(getattr(self.suite, name)(Test("Test", name)).state, expected)
+
+    def test_every_sender_is_checked(self):
+        """
+        Senders are: good; bad (keeps its rate); fixed (answers 422); violating (accepts the constraint, but cannot
+        meet it); unconnected (has no Input).
+        """
+        for name, kind, old, new in (
+                ("test_02_03_05_01", "grain_rate", {"numerator": 25}, {"numerator": 50}),
+                ("test_02_03_05_02", "sample_rate", {"numerator": 48000}, {"numerator": 44100})):
+            for senders, expected in ((("good", "good2"), TestStates.PASS),
+                                      (("good", "bad"), TestStates.FAIL),
+                                      (("bad", "good"), TestStates.FAIL),
+                                      (("fixed", "good"), TestStates.PASS),
+                                      (("violating", "unconnected", "good"), TestStates.PASS),
+                                      (("fixed", "unconnected", "bad"), TestStates.FAIL),
+                                      (("fixed", "violating"), TestStates.UNCLEAR),
+                                      (("unconnected",), TestStates.UNCLEAR)):
+                constrained = {sender: 0 for sender in senders}
+                active = set()
+
+                def request(method, url, **kwargs):
+                    sender = next((s for s in senders if "/{}/".format(s) in url + "/"), None)
+                    if url.endswith("/inputs/"):
+                        return http_response(200, [] if sender == "unconnected" else ["input"])
+                    if method == "PUT":
+                        if sender == "fixed":
+                            return http_response(422, {})
+                        constrained[sender] += 1
+                        active.add(sender)
+                    if method == "DELETE":
+                        active.discard(sender)
+                    if "/status" in url:
+                        return http_response(200, {"state": "active_constraints_violation" if sender == "violating"
+                                                   else "constrained"})
+                    if "/flows/" in url:
+                        return http_response(200, {kind: old if sender == "bad" else new})
+                    if sender:
+                        return http_response(200, {"version": "0:{}".format(constrained[sender]), "flow_id": sender})
+                    return self.request(method, url, **kwargs)
+
+                self.suite.do_request = request
+                with self.subTest(test=name, senders=senders), \
+                        mock.patch.object(self.suite, "flow_format_video", senders), \
+                        mock.patch.object(self.suite, "flow_format_audio", senders), \
+                        mock.patch.object(self.suite, "flow_" + kind, {sender: old for sender in senders}):
+                    self.assertEqual(getattr(self.suite, name)(Test("Test", name)).state, expected)
+                    if expected != TestStates.FAIL:
+                        self.assertEqual(active, set())
 
     def test_alternative_rates_are_valid_and_different(self):
         grain_rates = [{"numerator": n, "denominator": 1} for n in (15, 24, 25, 30, 50, 60, 120)] + \
