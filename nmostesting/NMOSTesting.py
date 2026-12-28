@@ -423,6 +423,7 @@ TEST_DEFINITIONS = {
             "api_key": "annotation",
             "disable_fields": ["host", "port"]
         }],
+        "disable_auto": True,
         "class": IS1302Test.IS1302Test
     },
     "IS-14-01": {
