@@ -519,13 +519,13 @@ class IS1101Test(GenericTest):
         if (numerator == 30 or numerator == 25) and denominator == 1:
             return {"numerator": numerator * 2, "denominator": 1}
         if (numerator == 60 or numerator == 50) and denominator == 1:
-            return {"numerator": numerator / 2, "denominator": 1}
+            return {"numerator": numerator // 2, "denominator": 1}
         if numerator == 24 and denominator == 1:
             return {"numerator": 30, "denominator": 1}
         if (numerator == 30000 or numerator == 25000) and denominator == 1001:
             return {"numerator": numerator * 2, "denominator": 1001}
         if (numerator == 60000 or numerator == 50000) and denominator == 1001:
-            return {"numerator": numerator / 2, "denominator": 1001}
+            return {"numerator": numerator // 2, "denominator": 1001}
         return "grain_rate not valid"
 
     def get_another_sample_rate(self, sample_rate):
@@ -1648,9 +1648,12 @@ class IS1101Test(GenericTest):
                             "enum": [self.flow["media_type"]]
                         }
                     if item == "urn:x-nmos:cap:format:grain_rate":
-                        constraint_set1["urn:x-nmos:cap:format:grain_rate"] = {
-                            "enum": [self.get_another_grain_rate(self.flow["grain_rate"])]
-                        }
+                        another_grain_rate = self.get_another_grain_rate(self.flow["grain_rate"])
+                        # get_another_grain_rate returns a string when it knows no alternative
+                        if isinstance(another_grain_rate, dict):
+                            constraint_set1["urn:x-nmos:cap:format:grain_rate"] = {
+                                "enum": [another_grain_rate]
+                            }
                     if item == "urn:x-nmos:cap:format:frame_width":
                         constraint_set1["urn:x-nmos:cap:format:frame_width"] = {
                             "enum": [self.flow["frame_width"]]
@@ -1675,7 +1678,7 @@ class IS1101Test(GenericTest):
                     pass
 
             self.constraints[sender_id] = {
-                "constraint_sets": [constraint_set0, constraint_set0]
+                "constraint_sets": [constraint_set0, constraint_set1]
             }
             valid, response = self.do_request(
                 "PUT",
@@ -1684,6 +1687,8 @@ class IS1101Test(GenericTest):
             )
             if not valid:
                 return test.FAIL("Unexpected response from the streamcompatibility API: {}".format(response))
+            if response.status_code == 422:
+                return test.UNCLEAR("Sender {} does not support an alternative grain_rate".format(sender_id))
             if response.status_code != 200:
                 return test.FAIL(
                     "The sender {} constraints change has failed: {}"
@@ -1869,6 +1874,8 @@ class IS1101Test(GenericTest):
             )
             if not valid:
                 return test.FAIL("Unexpected response from the streamcompatibility API: {}".format(response))
+            if response.status_code == 422:
+                return test.UNCLEAR("Sender {} does not support an alternative sample_rate".format(sender_id))
             if response.status_code != 200:
                 return test.FAIL(
                     "The sender {} constraints change has failed: {}"
@@ -2174,7 +2181,7 @@ class IS1101Test(GenericTest):
                         return test.FAIL("Non-JSON response returned from Node API")
                     except KeyError as e:
                         return test.FAIL("Unable to find expected key: {}".format(e))
-                    if version == self.version[input_id]:
+                    if version == self.version[sender_id]:
                         return test.FAIL("Version should change")
 
                     valid, response = self.do_request(
@@ -2377,7 +2384,7 @@ class IS1101Test(GenericTest):
                 except KeyError as e:
                     return test.FAIL("Unable to find expected key: {}".format(e))
 
-                if version == self.version[input_id]:
+                if version == self.version[sender_id]:
                     return test.FAIL("Version should change")
 
                 stable_count = 0
@@ -2725,7 +2732,7 @@ class IS1101Test(GenericTest):
                     return test.FAIL("Non-JSON response returned from Node API")
                 except KeyError as e:
                     return test.FAIL("Unable to find expected key: {}".format(e))
-                if version == self.version[input_id]:
+                if version == self.version[sender_id]:
                     return test.FAIL("Version should change")
 
                 stable_count = 0
