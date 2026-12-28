@@ -158,13 +158,14 @@ class IS1301Test(GenericTest):
         """
         annotation_list_url = f"{self.annotation_url}node/{resource_type}"
         annotation_list = self.get_json(test, annotation_list_url, ANNOTATION_API_KEY)
-        if not annotation_list:
+        resource_ids = self.parse_resource_ids(test, annotation_list_url, annotation_list)
+        if not resource_ids:
             if resource_type in OPTIONAL_RESOURCE_TYPES:
                 raise NMOSTestException(test.NA(
                     f"The Annotation API does not include {resource_type}", link=self.consistent_link()))
             raise NMOSTestException(test.UNCLEAR(
                 f"No {resource_type} found at {annotation_list_url}"))
-        return self.parse_resource_ids(test, annotation_list_url, annotation_list)
+        return resource_ids
 
     def iter_resource_urls(self, test, resource_type):
         """
