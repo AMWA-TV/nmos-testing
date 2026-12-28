@@ -139,9 +139,15 @@ class IS0801Test(GenericTest):
         activation.addActions(Active().getAcceptableActionsForOutput(output))
         activation.type = SCHEDULED_RELATIVE_ACTIVATION
         activation.activationTimestamp = "5:0"
-        activation.fireActivation()
-        activation.checkLock()
-        activation.delete()
+        try:
+            activation.fireActivation()
+        except NMOSTestException as e:
+            time.sleep(5)
+            raise e
+        try:
+            activation.checkLock()
+        finally:
+            activation.delete()
 
         return test.PASS()
 

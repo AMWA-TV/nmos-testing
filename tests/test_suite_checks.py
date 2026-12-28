@@ -156,6 +156,18 @@ class IS08ResponseTest(unittest.TestCase):
         activation.fireActivation()
         activation.checkLock()
 
+    def test_lock_is_released_when_the_error_body_is_invalid(self):
+        activation = self.activate(http_response(202, {"id": {"activation": {}}}), http_response(423, {}),
+                                   http_response(204, b""), http_response(404, self.ERROR))
+        with mock.patch.object(is0801, "getOutputList", return_value=["output"]), \
+                mock.patch.object(is0801, "Active"), mock.patch.object(is0801, "Activation", return_value=activation), \
+                mock.patch.object(activation, "addActions"), \
+                mock.patch.object(activation, "delete", wraps=activation.delete) as delete, \
+                self.assertRaises(NMOSTestException) as raised:
+            self.suite.test_06(Test("Test", "test_06"))
+        self.assertIn("schema", raised.exception.args[0].detail)
+        delete.assert_called_once()
+
     def test_accepted_forbidden_route_with_invalid_body_does_not_pass(self):
         """test_15 passes when the route is refused, and must not take any other failure for a refusal"""
         route = SimpleNamespace(id="i", getBlockSize=lambda: 2, getRoutableOutputs=lambda: [SimpleNamespace(id="o")])
@@ -230,9 +242,12 @@ class IS1101Test(unittest.TestCase):
     def test_unsupported_alternative_rate_is_not_a_failure(self):
         """A Sender may answer 422 to valid Constraints that it is not capable of adhering to"""
         self.suite.get_another_sample_rate = lambda rate: {"numerator": 96000}
-        for name, flow in (("test_02_02_07_01", {}),
-                           ("test_02_02_07_02", {"sample_rate": {"numerator": 48000}, "bit_depth": 24})):
-            for status, expected in ((422, TestStates.UNCLEAR), (400, TestStates.FAIL)):
+        audio = {"sample_rate": {"numerator": 48000}, "bit_depth": 24}
+        no_alternative = {"grain_rate": {"numerator": 24000, "denominator": 1001}}
+        for name, flow, on_422 in (("test_02_02_07_01", {}, TestStates.UNCLEAR),
+                                   ("test_02_02_07_01", no_alternative, TestStates.FAIL),
+                                   ("test_02_02_07_02", audio, TestStates.UNCLEAR)):
+            for status, expected in ((422, on_422), (400, TestStates.FAIL)):
                 self.suite.do_request = lambda method, url, **kwargs: http_response(status, {}) \
                     if method == "PUT" else self.request(method, url, **kwargs)
                 with self.subTest(test=name, status=status), mock.patch.dict(self.FLOW, flow):

@@ -1687,7 +1687,7 @@ class IS1101Test(GenericTest):
             )
             if not valid:
                 return test.FAIL("Unexpected response from the streamcompatibility API: {}".format(response))
-            if response.status_code == 422:
+            if response.status_code == 422 and "urn:x-nmos:cap:format:grain_rate" in constraint_set1:
                 return test.UNCLEAR("Sender {} does not support an alternative grain_rate".format(sender_id))
             if response.status_code != 200:
                 return test.FAIL(
