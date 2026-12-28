@@ -23,6 +23,7 @@ from .is08.activation import Activation
 from .is08.inputs import getInputList
 from .is08.outputs import getOutputList
 from .is08.active import Active
+from .is08.calls import UnexpectedStatusException
 from .is08.io import IO
 from .is08.testConfig import globalConfig
 
@@ -284,7 +285,7 @@ class IS0801Test(GenericTest):
                 try:
                     activation.checkReject()
                     return test.PASS()
-                except NMOSTestException:
+                except UnexpectedStatusException:
                     msg = ("Was able to create a forbidden route between Input {} "
                            "and Output {} despite routing constraint."
                            .format(forbiddenRoutes[0], outputInstance.id))
@@ -360,7 +361,7 @@ class IS0801Test(GenericTest):
 
         try:
             activation.fireActivation()
-        except NMOSTestException:
+        except UnexpectedStatusException:
             return test.PASS()
 
         return test.FAIL("Channels could be re-ordered despite re-ordering constraint.")
@@ -394,7 +395,7 @@ class IS0801Test(GenericTest):
         activation.addActions(actions)
         try:
             activation.fireActivation()
-        except NMOSTestException:
+        except UnexpectedStatusException:
             return test.PASS()
 
         return test.FAIL("Was able to break block size routing constraint")
