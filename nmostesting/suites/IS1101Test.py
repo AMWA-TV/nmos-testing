@@ -1543,6 +1543,8 @@ class IS1101Test(GenericTest):
         if len(self.flow_format_video) == 0:
             return test.UNCLEAR("There is no video format")
 
+        tested = False
+        not_tested = "No resources found to perform this test."
         for sender_id in self.flow_format_video:
             valid, response = self.do_request(
                 "GET", self.build_sender_status_url(sender_id)
@@ -1689,7 +1691,8 @@ class IS1101Test(GenericTest):
             if not valid:
                 return test.FAIL("Unexpected response from the streamcompatibility API: {}".format(response))
             if response.status_code == 422 and "urn:x-nmos:cap:format:grain_rate" in constraint_set1:
-                return test.UNCLEAR("Sender {} does not support an alternative grain_rate".format(sender_id))
+                not_tested = "Sender {} does not support an alternative grain_rate".format(sender_id)
+                continue
             if response.status_code != 200:
                 return test.FAIL(
                     "The sender {} constraints change has failed: {}"
@@ -1741,13 +1744,18 @@ class IS1101Test(GenericTest):
                 return test.FAIL(
                     "The sender {} constraints cannot be deleted".format(sender_id)
                 )
-        return test.PASS()
+            tested = True
+        if tested:
+            return test.PASS()
+        return test.UNCLEAR(not_tested)
 
     def test_02_02_07_02(self, test):
         "Verify that the device adhere to the preference of the constraint_set."
         if len(self.flow_format_audio) == 0:
             return test.UNCLEAR("There is no audio format")
 
+        tested = False
+        not_tested = "No resources found to perform this test."
         for sender_id in self.flow_format_audio:
             valid, response = self.do_request(
                 "GET", self.build_sender_status_url(sender_id)
@@ -1876,7 +1884,8 @@ class IS1101Test(GenericTest):
             if not valid:
                 return test.FAIL("Unexpected response from the streamcompatibility API: {}".format(response))
             if response.status_code == 422 and "urn:x-nmos:cap:format:sample_rate" in constraint_set1:
-                return test.UNCLEAR("Sender {} does not support an alternative sample_rate".format(sender_id))
+                not_tested = "Sender {} does not support an alternative sample_rate".format(sender_id)
+                continue
             if response.status_code != 200:
                 return test.FAIL(
                     "The sender {} constraints change has failed: {}"
@@ -1922,7 +1931,10 @@ class IS1101Test(GenericTest):
                 return test.FAIL(
                     "The sender {} constraints cannot be deleted".format(sender_id)
                 )
-        return test.PASS()
+            tested = True
+        if tested:
+            return test.PASS()
+        return test.UNCLEAR(not_tested)
 
     def test_02_03_00(self, test):
         """

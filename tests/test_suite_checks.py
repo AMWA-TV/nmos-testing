@@ -317,6 +317,29 @@ class IS1101Test(unittest.TestCase):
                 with self.subTest(test=name, flow=flow, status=status), mock.patch.dict(self.FLOW, flow):
                     self.assertEqual(getattr(self.suite, name)(Test("Test", name)).state, expected)
 
+    def test_preference_is_checked_for_every_sender(self):
+        """Senders are: good; bad (answers 400); fixed (answers 422)"""
+        audio = {"sample_rate": {"numerator": 48000}, "bit_depth": 24}
+        statuses = {"good": 200, "bad": 400, "fixed": 422}
+        for name, flow in (("test_02_02_07_01", {}), ("test_02_02_07_02", audio)):
+            for senders, expected in ((["good"], TestStates.PASS),
+                                      (["fixed", "good"], TestStates.PASS),
+                                      (["good", "fixed"], TestStates.PASS),
+                                      (["fixed", "bad"], TestStates.FAIL),
+                                      (["fixed"], TestStates.UNCLEAR)):
+                def request(method, url, **kwargs):
+                    if method == "PUT":
+                        return http_response(next(statuses[s] for s in senders if "/{}/".format(s) in url), {})
+                    if "/sources/" in url:
+                        return http_response(200, {"channels": [{}, {}]})
+                    return self.request(method, url, **kwargs)
+
+                self.suite.do_request = request
+                with self.subTest(test=name, senders=senders), mock.patch.dict(self.FLOW, flow), \
+                        mock.patch.object(self.suite, "flow_format_video", senders), \
+                        mock.patch.object(self.suite, "flow_format_audio", senders):
+                    self.assertEqual(getattr(self.suite, name)(Test("Test", name)).state, expected)
+
     def test_constrained_rate_may_leave_out_the_denominator(self):
         for name, kind, current, results in (
                 ("test_02_03_05_01", "grain_rate", {"numerator": 25},
